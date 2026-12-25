@@ -1,0 +1,29 @@
+:root {
+  color-scheme: dark;
+
+  --bg: #0b0e0b;
+  --surface: #141813;
+  --paper: #f2efe4;
+  --sage: #9aa391;
+  --accent: #f2c14e;
+  --danger: #ff6b5a;
+  --success: #8fd694;
+  --info: #9cc7ff;
+
+  --ink-on-accent: #141813;
+  --hairline: rgba(242, 239, 228, 0.12);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  --font-display: 'Space Grotesk Variable', system-ui, sans-serif;
+  --font-body: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Menlo', monospace;
+
+  --shadow-soft: 0 18px 48px rgba(0, 0, 0, 0.35);
+  --motion-fast: 150ms ease;
+  --motion-base: 200ms ease;
+}
