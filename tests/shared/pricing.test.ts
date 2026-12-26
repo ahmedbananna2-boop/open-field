@@ -61,7 +61,7 @@ test('only perMegapixelUsd → {usd:null,basis:"unknown"} with a note mentioning
 });
 
 test('missing image pricing → unknown', () => {
-  const result = estimateCost(imageIntent({ n: 1 }), descriptor({ video: { perSecond: [] } }), { local: false });
+  const result = estimateCost(imageIntent({ n: 1 }), descriptor({ video: { textToVideo: true } }), { local: false });
   assert.equal(result.basis, 'unknown');
 });
 

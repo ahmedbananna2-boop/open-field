@@ -171,7 +171,11 @@ function buildEditForm(report: Omit<CompileReport, 'request'>, inputs: LoadedInp
     const input = inputs[index]!;
     const mime = input.mime || 'image/png';
     const ext = input.ext || 'png';
-    form.append('image[]', new Blob([input.bytes], { type: mime }), `input-${index}.${ext}`);
+    form.append(
+      'image[]',
+      new Blob([new Uint8Array(input.bytes)], { type: mime }),
+      `input-${index}.${ext}`,
+    );
   }
   if (params.seed !== undefined) form.append('seed', String(params.seed));
   if (params.negativePrompt !== undefined) {

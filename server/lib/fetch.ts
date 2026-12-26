@@ -50,7 +50,12 @@ function timeoutError(): ApiError {
   );
 }
 
-function headerEntries(headers: HeadersInit | undefined): Array<[string, string]> {
+type HeaderInitLike =
+  | Headers
+  | ReadonlyArray<readonly [string, string]>
+  | Record<string, string | undefined>;
+
+function headerEntries(headers: HeaderInitLike | undefined): Array<[string, string]> {
   if (!headers) return [];
   if (headers instanceof Headers) {
     const entries: Array<[string, string]> = [];
@@ -65,7 +70,7 @@ function headerEntries(headers: HeadersInit | undefined): Array<[string, string]
     .map(([name, value]) => [name, String(value)]);
 }
 
-function secretsFromHeaders(headers: HeadersInit | undefined): string[] {
+function secretsFromHeaders(headers: HeaderInitLike | undefined): string[] {
   const secrets: string[] = [];
   const ignored = new Set([
     'accept',

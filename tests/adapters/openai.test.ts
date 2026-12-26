@@ -12,7 +12,12 @@ import type {
   LoadedInput,
   ProviderAdapter,
 } from '../../server/adapters/types.ts';
-import { startFakeProvider, type FakeProvider, type FakeRequest } from '../helpers/fake-provider.ts';
+import {
+  startFakeProvider,
+  type FakeHandler,
+  type FakeProvider,
+  type FakeRequest,
+} from '../helpers/fake-provider.ts';
 
 const PNG_1 = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 const PNG_2 = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 8, 7, 6]);
@@ -83,12 +88,10 @@ function makeInput(index: number, bytes: Uint8Array): LoadedInput {
 }
 
 async function withProvider(
-  handler: (req: FakeRequest) => ReturnType<Parameters<typeof startFakeProvider>[0]> extends never
-    ? never
-    : { status: number; headers?: Record<string, string>; body?: string | Buffer | Uint8Array | object },
+  handler: FakeHandler,
   fn: (provider: FakeProvider) => Promise<void>,
 ): Promise<void> {
-  const provider = await startFakeProvider(handler as Parameters<typeof startFakeProvider>[0]);
+  const provider = await startFakeProvider(handler);
   try {
     await fn(provider);
   } finally {
@@ -298,10 +301,10 @@ test('url outputs download from the same origin with connection headers', async 
 });
 
 test('url outputs on another origin obey allowPrivateDownloads and never send auth', async () => {
-  let cdnHeaders: Record<string, string | string[] | undefined> | null = null;
+  const seen: { headers?: Record<string, string | string[] | undefined> } = {};
   const cdn = await startFakeProvider((req) => {
     if (req.path === '/signed.png') {
-      cdnHeaders = req.headers;
+      seen.headers = req.headers;
       return { status: 200, headers: { 'Content-Type': 'image/png' }, body: PNG_2 };
     }
     return { status: 404, body: { error: 'nope' } };
@@ -323,7 +326,7 @@ test('url outputs on another origin obey allowPrivateDownloads and never send au
           () => strict.execute(conn, report, [], { signal: signal() }),
           (error: unknown) => error instanceof ApiError && error.code === 'invalid_provider_response',
         );
-        assert.equal(cdnHeaders, null);
+        assert.equal(seen.headers, undefined);
         assert.equal(
           provider.requests.some((req) => req.path === '/signed.png'),
           false,
@@ -332,9 +335,12 @@ test('url outputs on another origin obey allowPrivateDownloads and never send au
         const permissive = createOpenAiAdapter({ allowPrivateDownloads: true });
         const result = await permissive.execute(conn, report, [], { signal: signal() });
         assert.deepEqual(result.outputs[0]!.bytes, PNG_2);
-        assert.ok(cdnHeaders);
-        assert.equal(cdnHeaders?.authorization, undefined);
-        assert.equal(cdnHeaders?.['x-custom'], undefined);
+        const headers = seen.headers as
+          | Record<string, string | string[] | undefined>
+          | undefined;
+        assert.ok(headers);
+        assert.equal(headers.authorization, undefined);
+        assert.equal(headers['x-custom'], undefined);
       },
     );
   } finally {
@@ -350,7 +356,7 @@ test('chat returns text from string or parts, forwards auth, and maps provider f
   }));
   try {
     await withProvider(
-      (req) => {
+      () => {
         if (mode === 'error') {
           return { status: 500, body: { error: { message: 'boom sk-test-1234' } } };
         }

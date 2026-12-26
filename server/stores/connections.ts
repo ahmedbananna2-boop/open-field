@@ -381,7 +381,6 @@ export function updateConnection(db: Db, id: string, patch: UpdateConnectionPatc
 
   const syncReset = adapterChanged || baseUrlChanged;
   const lastSyncAt = syncReset ? null : existing.last_sync_at;
-  const now = new Date().toISOString();
 
   db.transaction(() => {
     db.run(
