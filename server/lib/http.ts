@@ -208,8 +208,9 @@ export function parseHostHeader(hostHeader: string | undefined): string | null {
  * Loopback configurations (authRequired=false) accept only loopback Host
  * names (localhost, 127.0.0.1, ::1) to blunt DNS rebinding. Non-loopback
  * configurations require a bearer token and accept only the configured
- * host, wildcard IP literals, and `.local` names — loopback spellings are
- * rejected even though the request may carry valid credentials.
+ * host; when bound to a wildcard address they also accept wildcard IP
+ * literals and `.local` names, but loopback spellings are rejected even
+ * though the request may carry valid credentials.
  */
 export function isHostAllowed(
   hostHeader: string | undefined,
@@ -225,6 +226,9 @@ export function isHostAllowed(
   const configured = normalizeHostname(config.host);
   if (hostname === configured) {
     return true;
+  }
+  if (isLoopbackHost(hostname)) {
+    return false;
   }
   if (configured === '0.0.0.0' || configured === '::' || configured === '0:0:0:0:0:0:0:0') {
     return isIP(hostname) !== 0 || hostname.endsWith('.local');

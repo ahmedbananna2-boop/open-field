@@ -228,28 +228,28 @@ test('non-loopback app: requires the bearer token and accepts the configured one
   const { port } = await bootApp({ ...config, staticDir: path.join(dir, 'dist') });
   assert.equal(config.authRequired, true);
 
-  const missing = await rawRequest(port, '/api/health');
+  const missing = await rawRequest(port, '/api/health', { headers: { Host: '0.0.0.0:4780' } });
   assert.equal(missing.status, 401);
   assert.equal(parseError(missing.body).code, 'unauthorized');
   assert.equal(missing.body.includes(token), false);
   assert.match(header(missing, 'www-authenticate'), /^Bearer/);
 
-  const wrong = await rawRequest(port, '/api/health', { headers: { Authorization: 'Bearer wrong-token' } });
+  const wrong = await rawRequest(port, '/api/health', { headers: { Host: '0.0.0.0:4780', Authorization: 'Bearer wrong-token' } });
   assert.equal(wrong.status, 401);
   assert.equal(wrong.body.includes('wrong-token'), false);
   assert.equal(wrong.body.includes(token), false);
 
-  const basic = await rawRequest(port, '/api/health', { headers: { Authorization: 'Basic dXNlcjpwYXNz' } });
+  const basic = await rawRequest(port, '/api/health', { headers: { Host: '0.0.0.0:4780', Authorization: 'Basic dXNlcjpwYXNz' } });
   assert.equal(basic.status, 401);
 
-  const emptyBearer = await rawRequest(port, '/api/health', { headers: { Authorization: 'Bearer ' } });
+  const emptyBearer = await rawRequest(port, '/api/health', { headers: { Host: '0.0.0.0:4780', Authorization: 'Bearer ' } });
   assert.equal(emptyBearer.status, 401);
 
-  const ok = await rawRequest(port, '/api/health', { headers: { Authorization: `Bearer ${token}` } });
+  const ok = await rawRequest(port, '/api/health', { headers: { Host: '0.0.0.0:4780', Authorization: `Bearer ${token}` } });
   assert.equal(ok.status, 200);
   assert.deepEqual(JSON.parse(ok.body), { ok: true, version: '0.1.0', demo: false });
 
-  const lowerScheme = await rawRequest(port, '/api/health', { headers: { Authorization: `bearer ${token}` } });
+  const lowerScheme = await rawRequest(port, '/api/health', { headers: { Host: '0.0.0.0:4780', Authorization: `bearer ${token}` } });
   assert.equal(lowerScheme.status, 200);
 
   const configuredHost = await rawRequest(port, '/api/health', {
@@ -280,6 +280,15 @@ test('non-loopback app: loopback Host spellings are rejected by the host allowli
   const root = await rawRequest(port, '/', { headers: { Host: 'localhost:4780' } });
   assert.equal(root.status, 403);
   assert.equal(parseError(root.body).code, 'unauthorized');
+
+  // Loopback IP-literal spellings are also rejected for non-loopback binds.
+  const ipv4 = await rawRequest(port, '/api/health', { headers: { Host: '127.0.0.1:4780' } });
+  assert.equal(ipv4.status, 403);
+  assert.equal(parseError(ipv4.body).code, 'unauthorized');
+
+  const ipv6 = await rawRequest(port, '/api/health', { headers: { Host: '[::1]:4780' } });
+  assert.equal(ipv6.status, 403);
+  assert.equal(parseError(ipv6.body).code, 'unauthorized');
 });
 
 test('non-loopback app: SSE endpoint also requires auth', async () => {
@@ -291,11 +300,11 @@ test('non-loopback app: SSE endpoint also requires auth', async () => {
   );
   const { port } = await bootApp({ ...config, staticDir: path.join(dir, 'dist') });
 
-  const denied = await rawRequest(port, '/api/events');
+  const denied = await rawRequest(port, '/api/events', { headers: { Host: '0.0.0.0:4780' } });
   assert.equal(denied.status, 401);
   assert.equal(parseError(denied.body).code, 'unauthorized');
 
-  const stream = await openStream(port, '/api/events', { Authorization: `Bearer ${token}` });
+  const stream = await openStream(port, '/api/events', { Host: '0.0.0.0:4780', Authorization: `Bearer ${token}` });
   assert.equal(stream.status, 200);
   assert.equal(header(stream, 'content-type'), 'text/event-stream');
   stream.res.destroy();

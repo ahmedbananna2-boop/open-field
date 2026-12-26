@@ -1,7 +1,7 @@
 import { chmodSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
-import { ensureDataDirs, ensureParentDir, PRIVATE_FILE_MODE } from './lib/files.ts';
+import { ensureParentDir, PRIVATE_FILE_MODE } from './lib/files.ts';
 
 export type SqlParam = null | number | bigint | string | Uint8Array;
 
@@ -178,8 +178,6 @@ export function openDatabase(dbPath: string): Db {
   const resolvedPath = inMemory ? ':memory:' : path.resolve(dbPath);
   if (!inMemory) {
     ensureParentDir(resolvedPath);
-    // The data directory owns the media directory (both 0700) per the brief.
-    ensureDataDirs(path.dirname(resolvedPath));
   }
 
   const raw = new DatabaseSync(resolvedPath);
