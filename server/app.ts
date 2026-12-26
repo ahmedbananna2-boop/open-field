@@ -14,6 +14,7 @@ import {
 import { createRouter } from './lib/router.ts';
 import { createAdapterRegistry, type AdapterRegistry } from './adapters/registry.ts';
 import { registerAssetsRoutes } from './routes/assets.ts';
+import { registerCompileRoutes } from './routes/compile.ts';
 import { registerConnectionsRoutes } from './routes/connections.ts';
 import { registerFoldersRoutes } from './routes/folders.ts';
 import { registerMetaRoutes } from './routes/meta.ts';
@@ -56,6 +57,7 @@ export function createApp(deps: AppDeps): RequestListener {
   registerMetaRoutes(router, config);
   registerAssetsRoutes(router, db, events, config);
   registerFoldersRoutes(router, db, events);
+  registerCompileRoutes(router, db, registry, config.dataDir);
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {

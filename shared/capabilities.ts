@@ -47,6 +47,15 @@ export function validateIntent(intent: unknown, descriptor: ModelDescriptor): Va
     return fail('invalid_request', 'Intent kind must be "image" or "video".');
   }
   const kind = i.kind;
+  const prompt = i.prompt.trim();
+
+  if (i.negativePrompt !== undefined && typeof i.negativePrompt !== 'string') {
+    return fail('invalid_request', 'Negative prompt must be a string.');
+  }
+  const negativePrompt =
+    typeof i.negativePrompt === 'string' && i.negativePrompt.trim().length > 0
+      ? i.negativePrompt.trim()
+      : undefined;
 
   const rawInputs = i.inputs ?? [];
   if (!Array.isArray(rawInputs)) {
@@ -263,16 +272,95 @@ export function validateIntent(intent: unknown, descriptor: ModelDescriptor): Va
     }
   }
 
-  if (typeof rawOutput.negativePrompt === 'string') {
-    // Negative prompts are handled by the compiler (native or prompt-guided).
+  // Controls: trim strings, enforce the 300-character limit, and drop blanks so
+  // the compiler only sees meaningful values. Unknown control fields are rejected.
+  let normalizedControls: GenerationIntent['controls'] | undefined;
+  if (i.controls !== undefined) {
+    if (!isRecord(i.controls)) {
+      return fail('invalid_request', 'Intent controls must be an object.');
+    }
+    const rawControls = i.controls as Record<string, unknown>;
+    const allowedControlKeys = [
+      'lookId',
+      'cameraMoveIds',
+      'lens',
+      'lighting',
+      'palette',
+      'filmStock',
+    ] as const;
+    for (const key of Object.keys(rawControls)) {
+      if (!(allowedControlKeys as readonly string[]).includes(key)) {
+        return fail('invalid_request', `Unknown controls field "${key}".`);
+      }
+    }
+    const controls: NonNullable<GenerationIntent['controls']> = {};
+
+    if (rawControls.lookId !== undefined) {
+      if (typeof rawControls.lookId !== 'string') {
+        return fail('invalid_request', 'controls.lookId must be a string.');
+      }
+      if ([...rawControls.lookId.trim()].length > 300) {
+        return fail('invalid_request', 'controls.lookId must not exceed 300 characters.');
+      }
+      if (rawControls.lookId.trim().length > 0) {
+        controls.lookId = rawControls.lookId.trim();
+      }
+    }
+
+    if (rawControls.cameraMoveIds !== undefined) {
+      if (!Array.isArray(rawControls.cameraMoveIds)) {
+        return fail('invalid_request', 'controls.cameraMoveIds must be an array of strings.');
+      }
+      const moves: string[] = [];
+      for (const rawMove of rawControls.cameraMoveIds) {
+        if (typeof rawMove !== 'string') {
+          return fail('invalid_request', 'controls.cameraMoveIds must contain only strings.');
+        }
+        const move = rawMove.trim();
+        if (move.length === 0) {
+          return fail('invalid_request', 'controls.cameraMoveIds must not contain empty values.');
+        }
+        if ([...move].length > 300) {
+          return fail(
+            'invalid_request',
+            'controls.cameraMoveIds entries must not exceed 300 characters.',
+          );
+        }
+        moves.push(move);
+      }
+      if (moves.length > 0) {
+        controls.cameraMoveIds = moves;
+      }
+    }
+
+    for (const field of ['lens', 'lighting', 'palette', 'filmStock'] as const) {
+      const rawValue = rawControls[field];
+      if (rawValue === undefined) {
+        continue;
+      }
+      if (typeof rawValue !== 'string') {
+        return fail('invalid_request', `controls.${field} must be a string.`);
+      }
+      const cleaned = rawValue.trim();
+      if ([...cleaned].length > 300) {
+        return fail('invalid_request', `controls.${field} must not exceed 300 characters.`);
+      }
+      if (cleaned.length > 0) {
+        controls[field] = cleaned;
+      }
+    }
+
+    if (Object.keys(controls).length > 0) {
+      normalizedControls = controls;
+    }
   }
 
   const normalized: GenerationIntent = {
     kind,
-    prompt: i.prompt,
-    ...(typeof i.negativePrompt === 'string' ? { negativePrompt: i.negativePrompt } : {}),
+    prompt,
+    ...(negativePrompt !== undefined ? { negativePrompt } : {}),
     ...(inputs.length > 0 ? { inputs } : {}),
-    ...(i.controls !== undefined ? { controls: i.controls } : {}),
+    ...(normalizedControls !== undefined ? { controls: normalizedControls } : {}),
     output,
     target: (i.target as Target | undefined) ?? { mode: 'auto' },
   };
