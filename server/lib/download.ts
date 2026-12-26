@@ -1,6 +1,14 @@
 import { promises as dns } from 'node:dns';
-import { ApiError } from '../../shared/errors.ts';
+import { ApiError, errorStatus } from '../../shared/errors.ts';
 import { isPrivateHost, normalizeHostname } from './url.ts';
+
+const DOWNLOAD_TIMEOUT_MS = 120_000;
+
+function abortError(): Error {
+  const error = new Error('The operation was aborted');
+  error.name = 'AbortError';
+  return error;
+}
 
 export interface DownloadOptions {
   headers?: Record<string, string>;
@@ -95,7 +103,6 @@ export async function downloadBytes(
 
   let currentUrl = await assertDownloadUrl(raw, { allowPrivate });
   let currentHeaders: Record<string, string> = { ...(opts.headers ?? {}) };
-  let isRedirected = false;
 
   // Validate sameOriginOf if set
   if (opts.sameOriginOf) {
@@ -106,6 +113,32 @@ export async function downloadBytes(
   }
 
   let redirectsLeft = redirects === 'follow' ? maxRedirects : 0;
+  const timeoutSignal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
+  const requestSignal = opts.signal ? AbortSignal.any([opts.signal, timeoutSignal]) : timeoutSignal;
+
+  const classifyFetchError = (error: unknown): Error => {
+    if (opts.signal?.aborted) return abortError();
+    if (timeoutSignal.aborted || (error as { name?: string })?.name === 'TimeoutError') {
+      return new ApiError(
+        errorStatus('provider_timeout'),
+        'provider_timeout',
+        'Download timed out',
+      );
+    }
+    if ((error as { name?: string })?.name === 'AbortError') {
+      return abortError();
+    }
+    const message = error instanceof Error ? error.message : 'Download failed';
+    return new ApiError(errorStatus('connection_failed'), 'connection_failed', message);
+  };
+
+  const cancelBody = (response: Response): void => {
+    try {
+      void response.body?.cancel().catch(() => {});
+    } catch {
+      // ignore
+    }
+  };
 
   while (true) {
     let response: Response;
@@ -114,30 +147,28 @@ export async function downloadBytes(
         method: 'GET',
         redirect: 'manual',
         headers: currentHeaders,
-        signal: opts.signal,
+        signal: requestSignal,
       });
-    } catch (error: any) {
-      if (error?.name === 'AbortError' || error?.name === 'TimeoutError') {
-        throw new ApiError(504, 'provider_timeout', 'Download timed out');
-      }
-      throw new ApiError(502, 'connection_failed', error?.message ?? 'Download failed');
+    } catch (error: unknown) {
+      throw classifyFetchError(error);
     }
 
     // Handle redirects
     if (response.status >= 300 && response.status < 400) {
+      cancelBody(response);
       if (redirects !== 'follow' || redirectsLeft <= 0) {
-        throw new ApiError(502, 'invalid_provider_response', 'Download redirected');
+        throw new ApiError(errorStatus('invalid_provider_response'), 'invalid_provider_response', 'Download redirected');
       }
       const location = response.headers.get('location');
       if (!location) {
-        throw new ApiError(502, 'invalid_provider_response', 'Redirect missing location');
+        throw new ApiError(errorStatus('invalid_provider_response'), 'invalid_provider_response', 'Redirect missing location');
       }
 
       let nextUrl: URL;
       try {
         nextUrl = new URL(location, currentUrl);
       } catch {
-        throw new ApiError(502, 'invalid_provider_response', 'Invalid redirect location');
+        throw new ApiError(errorStatus('invalid_provider_response'), 'invalid_provider_response', 'Invalid redirect location');
       }
 
       // Revalidate redirect target
@@ -147,13 +178,12 @@ export async function downloadBytes(
       if (opts.sameOriginOf) {
         const expectedOrigin = new URL(opts.sameOriginOf).origin;
         if (currentUrl.origin !== expectedOrigin) {
-          throw new ApiError(502, 'invalid_provider_response', 'Redirect changed provider origin');
+          throw new ApiError(errorStatus('invalid_provider_response'), 'invalid_provider_response', 'Redirect changed provider origin');
         }
       }
 
       // Drop all auth/custom headers on redirect
       currentHeaders = {};
-      isRedirected = true;
       redirectsLeft -= 1;
       continue;
     }
@@ -163,7 +193,8 @@ export async function downloadBytes(
     if (contentLength !== null) {
       const length = Number(contentLength);
       if (Number.isFinite(length) && length > opts.maxBytes) {
-        throw new ApiError(502, 'provider_response_too_large', 'Download exceeds maximum size');
+        cancelBody(response);
+        throw new ApiError(errorStatus('provider_response_too_large'), 'provider_response_too_large', 'Download exceeds maximum size');
       }
     }
 
@@ -176,7 +207,13 @@ export async function downloadBytes(
         // ignore
       }
       if (response.status >= 400) {
-        throw new ApiError(502, 'provider_error', `Download failed with status ${response.status}`, undefined, response.status >= 500);
+        throw new ApiError(
+          errorStatus('provider_error'),
+          'provider_error',
+          `Download failed with status ${response.status}`,
+          undefined,
+          response.status >= 500,
+        );
       }
     }
 
@@ -186,14 +223,11 @@ export async function downloadBytes(
       let buffer: ArrayBuffer;
       try {
         buffer = await response.arrayBuffer();
-      } catch (error: any) {
-        if (error?.name === 'AbortError' || error?.name === 'TimeoutError') {
-          throw new ApiError(504, 'provider_timeout', 'Download timed out');
-        }
-        throw new ApiError(502, 'connection_failed', error?.message ?? 'Download failed');
+      } catch (error: unknown) {
+        throw classifyFetchError(error);
       }
       if (buffer.byteLength > opts.maxBytes) {
-        throw new ApiError(502, 'provider_response_too_large', 'Download exceeds maximum size');
+        throw new ApiError(errorStatus('provider_response_too_large'), 'provider_response_too_large', 'Download exceeds maximum size');
       }
       return new Uint8Array(buffer);
     }
@@ -202,23 +236,23 @@ export async function downloadBytes(
     let totalBytes = 0;
     try {
       while (true) {
+        if (requestSignal.aborted) {
+          throw classifyFetchError(requestSignal.reason);
+        }
         const { done, value } = await reader.read();
         if (done) break;
         if (value) {
           totalBytes += value.byteLength;
           if (totalBytes > opts.maxBytes) {
             reader.cancel().catch(() => {});
-            throw new ApiError(502, 'provider_response_too_large', 'Download exceeds maximum size');
+            throw new ApiError(errorStatus('provider_response_too_large'), 'provider_response_too_large', 'Download exceeds maximum size');
           }
           chunks.push(new Uint8Array(value));
         }
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof ApiError) throw error;
-      if (error?.name === 'AbortError' || error?.name === 'TimeoutError') {
-        throw new ApiError(504, 'provider_timeout', 'Download timed out');
-      }
-      throw new ApiError(502, 'connection_failed', error?.message ?? 'Download failed');
+      throw classifyFetchError(error);
     }
 
     // Concatenate chunks
