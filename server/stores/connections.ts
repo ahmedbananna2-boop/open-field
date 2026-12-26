@@ -420,6 +420,15 @@ export function ensureNoActiveJobs(db: Db, id: string): void {
   }
 }
 
+export function toPublicConnection(secret: ConnectionSecret): Connection {
+  const { apiKey, ...rest } = secret;
+  return {
+    ...rest,
+    hasKey: apiKey !== null && apiKey !== '',
+    keyLast4: apiKey ? keyLast4(apiKey) : null,
+  };
+}
+
 export function deleteConnection(db: Db, id: string): void {
   const existing = loadRow(db, id);
   if (!existing) {
