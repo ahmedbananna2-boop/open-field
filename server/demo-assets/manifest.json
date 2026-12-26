@@ -1,0 +1,39 @@
+{
+  "images": [
+    {
+      "file": "horizon-dawn.png",
+      "width": 1280,
+      "height": 720,
+      "aspectRatio": "16:9",
+      "name": "Horizon Dawn"
+    },
+    {
+      "file": "field-portrait.png",
+      "width": 768,
+      "height": 1024,
+      "aspectRatio": "3:4",
+      "name": "Field Portrait"
+    },
+    {
+      "file": "sun-square.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": "1:1",
+      "name": "Sun Square"
+    }
+  ],
+  "videos": [
+    {
+      "file": "flower.mp4",
+      "mime": "video/mp4",
+      "sourceUrl": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+      "license": "CC0"
+    },
+    {
+      "file": "flower.webm",
+      "mime": "video/webm",
+      "sourceUrl": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm",
+      "license": "CC0"
+    }
+  ]
+}
