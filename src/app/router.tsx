@@ -6,6 +6,8 @@ import { Shell } from './Shell.tsx';
 const HomePage = lazy(() => import('./HomePage.tsx'));
 const ConnectionsPage = lazy(() => import('../features/connections/ConnectionsPage.tsx'));
 const ConnectionDetailPage = lazy(() => import('../features/connections/ConnectionDetailPage.tsx'));
+const ImagePage = lazy(() => import('../features/create/ImagePage.tsx'));
+const VideoPage = lazy(() => import('../features/create/VideoPage.tsx'));
 
 function SuspendedPage({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageSkeleton />}>{children}</Suspense>;
@@ -37,6 +39,22 @@ export const router = createBrowserRouter([
         element: (
           <SuspendedPage>
             <ConnectionDetailPage />
+          </SuspendedPage>
+        ),
+      },
+      {
+        path: '/image',
+        element: (
+          <SuspendedPage>
+            <ImagePage />
+          </SuspendedPage>
+        ),
+      },
+      {
+        path: '/video',
+        element: (
+          <SuspendedPage>
+            <VideoPage />
           </SuspendedPage>
         ),
       },

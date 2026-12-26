@@ -1,4 +1,4 @@
-import { House, Plug, type LucideIcon } from 'lucide-react';
+import { Clapperboard, House, Image as ImageIcon, Plug, type LucideIcon } from 'lucide-react';
 
 export type NavPlacement = 'primary' | 'secondary' | 'footer';
 
@@ -24,6 +24,20 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Home',
     icon: House,
     end: true,
+    placement: 'primary',
+    mobileTab: true,
+  },
+  {
+    to: '/image',
+    label: 'Image',
+    icon: ImageIcon,
+    placement: 'primary',
+    mobileTab: true,
+  },
+  {
+    to: '/video',
+    label: 'Video',
+    icon: Clapperboard,
     placement: 'primary',
     mobileTab: true,
   },
