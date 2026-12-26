@@ -1,17 +1,31 @@
 :root {
   color-scheme: dark;
 
+  /* Core palette — Open Field at golden hour */
   --bg: #0b0e0b;
   --surface: #141813;
+  --surface-raised: #1a1f19;
+  --surface-sunken: #0e120e;
   --paper: #f2efe4;
+  --paper-soft: rgba(242, 239, 228, 0.72);
   --sage: #9aa391;
   --accent: #f2c14e;
+  --accent-strong: #ffd36a;
+  --accent-wash: rgba(242, 193, 78, 0.14);
   --danger: #ff6b5a;
+  --danger-wash: rgba(255, 107, 90, 0.13);
   --success: #8fd694;
+  --success-wash: rgba(143, 214, 148, 0.13);
   --info: #9cc7ff;
+  --info-wash: rgba(156, 199, 255, 0.13);
+  --warning: #f2c14e;
 
   --ink-on-accent: #141813;
+  --ink-on-danger: #1b0b09;
+
   --hairline: rgba(242, 239, 228, 0.12);
+  --hairline-strong: rgba(242, 239, 228, 0.22);
+  --hairline-soft: rgba(242, 239, 228, 0.07);
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -19,11 +33,22 @@
   --radius-xl: 20px;
   --radius-pill: 999px;
 
-  --font-display: 'Space Grotesk Variable', system-ui, sans-serif;
-  --font-body: 'Inter Variable', system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', 'Menlo', monospace;
+  --font-display: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Menlo', 'Consolas', monospace;
 
   --shadow-soft: 0 18px 48px rgba(0, 0, 0, 0.35);
+  --shadow-lifted: 0 24px 64px rgba(0, 0, 0, 0.52);
+
   --motion-fast: 150ms ease;
   --motion-base: 200ms ease;
+  --motion-slow: 220ms ease;
+
+  --sidebar-width: 264px;
+  --content-max: 1280px;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
