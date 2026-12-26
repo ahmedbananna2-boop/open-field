@@ -431,3 +431,393 @@ export function openAiImageSize(
   const shortEdge = Math.max(8, Math.round(shortRaw / 8) * 8);
   return w > h ? `${longEdge}x${shortEdge}` : `${shortEdge}x${longEdge}`;
 }
+
+// ---------------------------------------------------------------------------
+// Manual capability overrides
+// ---------------------------------------------------------------------------
+
+function overridePath(base: string, key: string): string {
+  return base.length > 0 ? `${base}.${key}` : key;
+}
+
+function invalidOverride(path: string, message: string): never {
+  throw new ApiError(400, 'invalid_request', `Invalid overrides at ${path}: ${message}`, { path });
+}
+
+function hasOwn(source: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(source, key);
+}
+
+function asOverrideObject(value: unknown, path: string): Record<string, unknown> {
+  if (!isRecord(value)) {
+    invalidOverride(path, 'must be an object.');
+  }
+  return value;
+}
+
+function assertAllowedOverrideKeys(
+  source: Record<string, unknown>,
+  allowed: readonly string[],
+  basePath: string,
+): void {
+  for (const key of Object.keys(source)) {
+    if (!allowed.includes(key)) {
+      invalidOverride(overridePath(basePath, key), 'is not a recognized override field.');
+    }
+  }
+}
+
+function readBoolean(value: unknown, path: string): boolean {
+  if (typeof value !== 'boolean') {
+    invalidOverride(path, 'must be a boolean.');
+  }
+  return value;
+}
+
+function readNonNegativeInteger(value: unknown, path: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    invalidOverride(path, 'must be a non-negative integer.');
+  }
+  return value;
+}
+
+function readNonNegativeNumber(value: unknown, path: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    invalidOverride(path, 'must be a non-negative number.');
+  }
+  return value;
+}
+
+function readStringArray(value: unknown, path: string): string[] {
+  if (!Array.isArray(value)) {
+    invalidOverride(path, 'must be an array of strings.');
+  }
+  return value.map((item, index) => {
+    if (typeof item !== 'string' || item.trim().length === 0) {
+      invalidOverride(`${path}[${index}]`, 'must be a non-empty string.');
+    }
+    return item;
+  });
+}
+
+function readPositiveNumberArray(value: unknown, path: string): number[] {
+  if (!Array.isArray(value)) {
+    invalidOverride(path, 'must be an array of numbers.');
+  }
+  return value.map((item, index) => {
+    if (typeof item !== 'number' || !Number.isFinite(item) || item <= 0) {
+      invalidOverride(`${path}[${index}]`, 'must be a positive number.');
+    }
+    return item;
+  });
+}
+
+function readLiteralArray(
+  value: unknown,
+  path: string,
+  allowed: readonly string[],
+): string[] {
+  if (!Array.isArray(value)) {
+    invalidOverride(path, 'must be an array.');
+  }
+  return value.map((item, index) => {
+    if (typeof item !== 'string' || !allowed.includes(item)) {
+      invalidOverride(`${path}[${index}]`, `must be one of ${allowed.join(', ')}.`);
+    }
+    return item;
+  });
+}
+
+function copyBooleanFields(
+  source: Record<string, unknown>,
+  fields: readonly string[],
+  basePath: string,
+  target: Record<string, unknown>,
+): void {
+  for (const field of fields) {
+    if (!hasOwn(source, field)) {
+      continue;
+    }
+    target[field] = readBoolean(source[field], overridePath(basePath, field));
+  }
+}
+
+function sanitizeChatOverrides(value: unknown, basePath: string): Record<string, unknown> {
+  const source = asOverrideObject(value, basePath);
+  const fields = ['vision', 'tools', 'streaming'] as const;
+  assertAllowedOverrideKeys(source, fields, basePath);
+  const out: Record<string, unknown> = {};
+  copyBooleanFields(source, fields, basePath, out);
+  return out;
+}
+
+function sanitizeImageEditOverrides(value: unknown, basePath: string): Record<string, unknown> {
+  const source = asOverrideObject(value, basePath);
+  assertAllowedOverrideKeys(source, ['references', 'mask', 'strength'], basePath);
+  const referencesPath = overridePath(basePath, 'references');
+  if (!hasOwn(source, 'references')) {
+    invalidOverride(referencesPath, 'is required.');
+  }
+  const references = asOverrideObject(source.references, referencesPath);
+  assertAllowedOverrideKeys(references, ['min', 'max'], referencesPath);
+  if (!hasOwn(references, 'min')) {
+    invalidOverride(`${referencesPath}.min`, 'is required.');
+  }
+  if (!hasOwn(references, 'max')) {
+    invalidOverride(`${referencesPath}.max`, 'is required.');
+  }
+  const min = readNonNegativeInteger(references.min, `${referencesPath}.min`);
+  const max = readNonNegativeInteger(references.max, `${referencesPath}.max`);
+  if (min > max) {
+    invalidOverride(`${referencesPath}.min`, 'must be less than or equal to max.');
+  }
+  const out: Record<string, unknown> = { references: { min, max } };
+  if (hasOwn(source, 'mask')) {
+    out.mask = readBoolean(source.mask, overridePath(basePath, 'mask'));
+  }
+  if (hasOwn(source, 'strength')) {
+    out.strength = readBoolean(source.strength, overridePath(basePath, 'strength'));
+  }
+  return out;
+}
+
+function sanitizeImageOverrides(value: unknown, basePath: string): Record<string, unknown> {
+  const source = asOverrideObject(value, basePath);
+  const fields = [
+    'generate',
+    'edit',
+    'maxN',
+    'aspectRatios',
+    'resolutions',
+    'sizes',
+    'seed',
+    'negativePrompt',
+    'quality',
+    'outputFormats',
+  ] as const;
+  assertAllowedOverrideKeys(source, fields, basePath);
+  const out: Record<string, unknown> = {};
+  copyBooleanFields(source, ['generate', 'seed', 'negativePrompt'], basePath, out);
+  if (hasOwn(source, 'edit')) {
+    out.edit = sanitizeImageEditOverrides(source.edit, overridePath(basePath, 'edit'));
+  }
+  if (hasOwn(source, 'maxN')) {
+    out.maxN = readNonNegativeInteger(source.maxN, overridePath(basePath, 'maxN'));
+  }
+  for (const field of ['aspectRatios', 'resolutions', 'sizes', 'quality', 'outputFormats'] as const) {
+    if (hasOwn(source, field)) {
+      out[field] = readStringArray(source[field], overridePath(basePath, field));
+    }
+  }
+  return out;
+}
+
+const FRAME_ROLES = ['first_frame', 'last_frame'] as const;
+const VIDEO_TASKS = ['generate', 'edit', 'extend'] as const;
+
+function sanitizeVideoOverrides(value: unknown, basePath: string): Record<string, unknown> {
+  const source = asOverrideObject(value, basePath);
+  const fields = [
+    'textToVideo',
+    'imageToVideo',
+    'referenceToVideo',
+    'frameInputs',
+    'maxReferenceImages',
+    'maxReferenceVideos',
+    'referenceAudio',
+    'tasks',
+    'durationsSec',
+    'aspectRatios',
+    'resolutions',
+    'generateAudio',
+    'seed',
+  ] as const;
+  assertAllowedOverrideKeys(source, fields, basePath);
+  const out: Record<string, unknown> = {};
+  copyBooleanFields(
+    source,
+    ['textToVideo', 'imageToVideo', 'referenceToVideo', 'referenceAudio', 'generateAudio', 'seed'],
+    basePath,
+    out,
+  );
+  if (hasOwn(source, 'frameInputs')) {
+    out.frameInputs = readLiteralArray(
+      source.frameInputs,
+      overridePath(basePath, 'frameInputs'),
+      FRAME_ROLES,
+    );
+  }
+  if (hasOwn(source, 'tasks')) {
+    out.tasks = readLiteralArray(source.tasks, overridePath(basePath, 'tasks'), VIDEO_TASKS);
+  }
+  for (const field of ['maxReferenceImages', 'maxReferenceVideos'] as const) {
+    if (hasOwn(source, field)) {
+      out[field] = readNonNegativeInteger(source[field], overridePath(basePath, field));
+    }
+  }
+  if (hasOwn(source, 'durationsSec')) {
+    out.durationsSec = readPositiveNumberArray(
+      source.durationsSec,
+      overridePath(basePath, 'durationsSec'),
+    );
+  }
+  for (const field of ['aspectRatios', 'resolutions'] as const) {
+    if (hasOwn(source, field)) {
+      out[field] = readStringArray(source[field], overridePath(basePath, field));
+    }
+  }
+  return out;
+}
+
+function sanitizeAudioOverrides(value: unknown, basePath: string): Record<string, unknown> {
+  const source = asOverrideObject(value, basePath);
+  const fields = ['speech', 'music', 'sfx', 'voiceClone'] as const;
+  assertAllowedOverrideKeys(source, fields, basePath);
+  const out: Record<string, unknown> = {};
+  copyBooleanFields(source, ['music', 'sfx', 'voiceClone'], basePath, out);
+  if (hasOwn(source, 'speech')) {
+    const speechPath = overridePath(basePath, 'speech');
+    const speech = asOverrideObject(source.speech, speechPath);
+    assertAllowedOverrideKeys(speech, ['voices', 'formats'], speechPath);
+    const outSpeech: Record<string, unknown> = {};
+    for (const field of ['voices', 'formats'] as const) {
+      if (hasOwn(speech, field)) {
+        outSpeech[field] = readStringArray(speech[field], overridePath(speechPath, field));
+      }
+    }
+    out.speech = outSpeech;
+  }
+  return out;
+}
+
+function sanitizePricingOverrides(value: unknown, basePath: string): Record<string, unknown> {
+  const source = asOverrideObject(value, basePath);
+  assertAllowedOverrideKeys(source, ['image', 'video', 'chat'], basePath);
+  const out: Record<string, unknown> = {};
+
+  if (hasOwn(source, 'image')) {
+    const imagePath = overridePath(basePath, 'image');
+    const image = asOverrideObject(source.image, imagePath);
+    assertAllowedOverrideKeys(
+      image,
+      ['perImageUsd', 'byResolutionUsd', 'perMegapixelUsd'],
+      imagePath,
+    );
+    const outImage: Record<string, unknown> = {};
+    for (const field of ['perImageUsd', 'perMegapixelUsd'] as const) {
+      if (hasOwn(image, field)) {
+        outImage[field] = readNonNegativeNumber(image[field], overridePath(imagePath, field));
+      }
+    }
+    if (hasOwn(image, 'byResolutionUsd')) {
+      const mapPath = overridePath(imagePath, 'byResolutionUsd');
+      const map = asOverrideObject(image.byResolutionUsd, mapPath);
+      const outMap: Record<string, number> = {};
+      for (const [key, entry] of Object.entries(map)) {
+        outMap[key] = readNonNegativeNumber(entry, overridePath(mapPath, key));
+      }
+      outImage.byResolutionUsd = outMap;
+    }
+    out.image = outImage;
+  }
+
+  if (hasOwn(source, 'video')) {
+    const videoPath = overridePath(basePath, 'video');
+    const video = asOverrideObject(source.video, videoPath);
+    assertAllowedOverrideKeys(video, ['perSecond'], videoPath);
+    const listPath = overridePath(videoPath, 'perSecond');
+    if (!hasOwn(video, 'perSecond')) {
+      invalidOverride(listPath, 'is required.');
+    }
+    if (!Array.isArray(video.perSecond)) {
+      invalidOverride(listPath, 'must be an array.');
+    }
+    const perSecond = video.perSecond.map((entry, index) => {
+      const entryPath = `${listPath}[${index}]`;
+      const record = asOverrideObject(entry, entryPath);
+      assertAllowedOverrideKeys(record, ['resolutions', 'audio', 'usdPerSecond'], entryPath);
+      const outEntry: Record<string, unknown> = {};
+      if (hasOwn(record, 'resolutions')) {
+        outEntry.resolutions = readStringArray(
+          record.resolutions,
+          overridePath(entryPath, 'resolutions'),
+        );
+      }
+      if (hasOwn(record, 'audio')) {
+        outEntry.audio = readBoolean(record.audio, overridePath(entryPath, 'audio'));
+      }
+      if (!hasOwn(record, 'usdPerSecond')) {
+        invalidOverride(overridePath(entryPath, 'usdPerSecond'), 'is required.');
+      }
+      outEntry.usdPerSecond = readNonNegativeNumber(
+        record.usdPerSecond,
+        overridePath(entryPath, 'usdPerSecond'),
+      );
+      return outEntry;
+    });
+    out.video = { perSecond };
+  }
+
+  if (hasOwn(source, 'chat')) {
+    const chatPath = overridePath(basePath, 'chat');
+    const chat = asOverrideObject(source.chat, chatPath);
+    assertAllowedOverrideKeys(chat, ['inputPerMTokUsd', 'outputPerMTokUsd'], chatPath);
+    const outChat: Record<string, unknown> = {};
+    for (const field of ['inputPerMTokUsd', 'outputPerMTokUsd'] as const) {
+      if (hasOwn(chat, field)) {
+        outChat[field] = readNonNegativeNumber(chat[field], overridePath(chatPath, field));
+      }
+    }
+    out.chat = outChat;
+  }
+
+  return out;
+}
+
+/**
+ * Validate untrusted manual capability overrides. Only fields declared in
+ * ModelDescriptor sections are allowed; unknown keys, wrong types, negative
+ * numbers, unknown frame roles/tasks, and reversed reference ranges throw
+ * `ApiError(400, 'invalid_request')` with `details.path` naming the offense.
+ *
+ * Returns `null` for `null`, `undefined`, or an empty `{}` (no override).
+ */
+export function sanitizeCapabilityOverrides(input: unknown): CapabilityOverrides | null {
+  if (input === null || input === undefined) {
+    return null;
+  }
+  const source = asOverrideObject(input, 'overrides');
+  const sections = ['chat', 'image', 'video', 'audio', 'pricing'] as const;
+  assertAllowedOverrideKeys(source, sections, '');
+  const out: Record<string, unknown> = {};
+  for (const section of sections) {
+    if (!hasOwn(source, section)) {
+      continue;
+    }
+    const value = source[section];
+    if (value === null || value === undefined) {
+      continue;
+    }
+    switch (section) {
+      case 'chat':
+        out.chat = sanitizeChatOverrides(value, 'chat');
+        break;
+      case 'image':
+        out.image = sanitizeImageOverrides(value, 'image');
+        break;
+      case 'video':
+        out.video = sanitizeVideoOverrides(value, 'video');
+        break;
+      case 'audio':
+        out.audio = sanitizeAudioOverrides(value, 'audio');
+        break;
+      case 'pricing':
+        out.pricing = sanitizePricingOverrides(value, 'pricing');
+        break;
+    }
+  }
+  if (Object.keys(out).length === 0) {
+    return null;
+  }
+  return out as CapabilityOverrides;
+}

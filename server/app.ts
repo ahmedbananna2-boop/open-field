@@ -15,12 +15,16 @@ import {
   serveStatic,
 } from './lib/http.ts';
 import { createRouter, type RouteHandler } from './lib/router.ts';
+import { createAdapterRegistry, type AdapterRegistry } from './adapters/registry.ts';
 import { registerConnectionsRoutes } from './routes/connections.ts';
+import { registerMetaRoutes } from './routes/meta.ts';
+import { registerSettingsRoutes } from './routes/settings.ts';
 
 export interface AppDeps {
   config: Config;
   db: Db;
   events: EventHub;
+  registry?: AdapterRegistry;
   logger?: Pick<Console, 'info' | 'warn' | 'error'>;
 }
 
@@ -34,6 +38,7 @@ export interface AppDeps {
  */
 export function createApp(deps: AppDeps): RequestListener {
   const { config, db, events } = deps;
+  const registry = deps.registry ?? createAdapterRegistry();
   const logger = deps.logger ?? console;
   const router = createRouter();
 
@@ -47,7 +52,9 @@ export function createApp(deps: AppDeps): RequestListener {
     writeSse(res, events);
   });
 
-  registerConnectionsRoutes(router, db, events);
+  registerConnectionsRoutes(router, db, events, registry);
+  registerSettingsRoutes(router, db);
+  registerMetaRoutes(router, config);
 
   // -------------------------------------------------------------------------
   // Asset file range route. This is the single placeholder spot that Task 10
