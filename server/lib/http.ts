@@ -174,6 +174,40 @@ export async function readJsonBody(req: IncomingMessage, options: JsonBodyOption
   }
 }
 
+/**
+ * Read a raw request body up to `maxBytes`. The byte count is tracked while
+ * streaming and buffered chunks are dropped as soon as the cap is exceeded, so
+ * an oversized upload is never fully buffered. Throws 413 payload_too_large
+ * over the cap, 400 invalid_request for an empty body or read failure.
+ */
+export async function readRawBody(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
+  const limit = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : JSON_BODY_LIMIT;
+  const chunks: Buffer[] = [];
+  let total = 0;
+  let tooLarge = false;
+  try {
+    for await (const chunk of req as AsyncIterable<Buffer | string>) {
+      const buffer = typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk;
+      total += buffer.byteLength;
+      if (total > limit) {
+        tooLarge = true;
+        chunks.length = 0;
+        continue;
+      }
+      chunks.push(buffer);
+    }
+  } catch {
+    throw new ApiError(400, 'invalid_request', 'Request body could not be read.');
+  }
+  if (tooLarge) {
+    throw new ApiError(413, 'payload_too_large', 'Request body is too large.');
+  }
+  if (total === 0) {
+    throw new ApiError(400, 'invalid_request', 'Request body is required.');
+  }
+  return Buffer.concat(chunks);
+}
+
 // ---------------------------------------------------------------------------
 // Host allowlist and bearer-token auth
 // ---------------------------------------------------------------------------

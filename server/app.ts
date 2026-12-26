@@ -1,22 +1,21 @@
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
-import path from 'node:path';
 import { ApiError } from '../shared/errors.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
 import { writeSse, type EventHub } from './events.ts';
-import { getMediaDir } from './lib/files.ts';
 import {
   assertAuthorized,
   assertHostAllowed,
   requestSecrets,
   sendApiError,
   sendJson,
-  serveAssetFile,
   serveStatic,
 } from './lib/http.ts';
-import { createRouter, type RouteHandler } from './lib/router.ts';
+import { createRouter } from './lib/router.ts';
 import { createAdapterRegistry, type AdapterRegistry } from './adapters/registry.ts';
+import { registerAssetsRoutes } from './routes/assets.ts';
 import { registerConnectionsRoutes } from './routes/connections.ts';
+import { registerFoldersRoutes } from './routes/folders.ts';
 import { registerMetaRoutes } from './routes/meta.ts';
 import { registerSettingsRoutes } from './routes/settings.ts';
 
@@ -31,10 +30,10 @@ export interface AppDeps {
 /**
  * Build the Open Field HTTP request listener.
  *
- * Task 2 wires the server core only: Host/bearer security, JSON error
- * envelope, `GET /api/health`, SSE `GET /api/events`, and static/SPA serving.
- * Later tasks register their `/api/*` routes on this router (and Task 10 adds
- * `GET/HEAD /api/assets/:id/file` using `serveAssetFile`).
+ * Wires Host/bearer security, the JSON error envelope, `GET /api/health`,
+ * SSE `GET /api/events`, static/SPA serving, and the registered `/api/*`
+ * routes (connections, settings, meta, assets/uploads, folders). Asset media
+ * is served by `GET/HEAD /api/assets/:id/file` through `serveAssetFile`.
  */
 export function createApp(deps: AppDeps): RequestListener {
   const { config, db, events } = deps;
@@ -55,32 +54,8 @@ export function createApp(deps: AppDeps): RequestListener {
   registerConnectionsRoutes(router, db, events, registry);
   registerSettingsRoutes(router, db);
   registerMetaRoutes(router, config);
-
-  // -------------------------------------------------------------------------
-  // Asset file range route. This is the single placeholder spot that Task 10
-  // replaces with the real DB-backed asset route (server/routes/assets.ts,
-  // using the asset store and resolveMediaPath). Keep GET and HEAD on
-  // /api/assets/:id/file and `serveAssetFile` as the response helper.
-  // -------------------------------------------------------------------------
-  const serveAssetFileRoute: RouteHandler = async (req, res, ctx) => {
-    const row = db.get<{ path: string; mime: string; name: string; ext: string }>(
-      'SELECT path, mime, name, ext FROM assets WHERE id = ?',
-      ctx.params.id ?? '',
-    );
-    if (!row) {
-      throw new ApiError(404, 'not_found', 'Asset not found.');
-    }
-    const mediaDir = path.resolve(getMediaDir(config.dataDir));
-    const filePath = path.resolve(mediaDir, row.path);
-    if (filePath === mediaDir || !filePath.startsWith(mediaDir + path.sep)) {
-      throw new ApiError(404, 'not_found', 'Asset not found.');
-    }
-    await serveAssetFile(req, res, filePath, row.mime, `${row.name}.${row.ext}`, {
-      download: ctx.url.searchParams.get('download') === '1',
-    });
-  };
-  router.add('GET', '/api/assets/:id/file', serveAssetFileRoute);
-  router.add('HEAD', '/api/assets/:id/file', serveAssetFileRoute);
+  registerAssetsRoutes(router, db, events, config);
+  registerFoldersRoutes(router, db, events);
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {

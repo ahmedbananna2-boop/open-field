@@ -3,7 +3,9 @@ import type { ServerResponse } from 'node:http';
 export type ServerEvent =
   | { type: 'generation.updated'; generationId: string }
   | { type: 'asset.created'; assetId: string }
+  | { type: 'asset.updated'; assetId: string }
   | { type: 'asset.deleted'; assetId: string }
+  | { type: 'folders.updated' }
   | { type: 'connection.updated'; connectionId: string };
 
 export type EventSubscriber = (event: ServerEvent) => void;

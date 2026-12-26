@@ -199,6 +199,25 @@ export interface Asset {
   createdAt: string;
 }
 
+export interface AssetGenerationSummary {
+  id: string;
+  kind: GenerationKind;
+  prompt: string;
+  compiledPrompt: string | null;
+  connectionId: string | null;
+  connectionName: string | null;
+  modelId: string | null;
+  params: Record<string, unknown>;
+  costEstimateUsd: number | null;
+  costActualUsd: number | null;
+}
+
+/** Public asset shape returned by the API; never includes filesystem paths. */
+export interface AssetView extends Asset {
+  url: string;
+  generation: AssetGenerationSummary | null;
+}
+
 export interface Folder {
   id: string;
   name: string;
