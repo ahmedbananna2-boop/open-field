@@ -23,30 +23,42 @@ const server = createServer(app);
 
 let shuttingDown = false;
 
-function shutdown(signal: NodeJS.Signals): void {
+async function shutdown(signal: NodeJS.Signals): Promise<void> {
   if (shuttingDown) {
     process.exit(1);
   }
   shuttingDown = true;
   console.log(`Open Field shutting down (${signal})...`);
-  server.close(() => {
-    try {
-      db.close();
-    } catch {
-      // Ignore close failures during shutdown.
-    }
-    process.exit(0);
-  });
-  server.closeAllConnections();
   const force = setTimeout(() => {
     try {
       db.close();
     } catch {
-      // Ignore close failures during shutdown.
+      // Ignore close failures during forced shutdown.
     }
     process.exit(0);
-  }, 1500);
+  }, 8000);
   force.unref();
+
+  try {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
+  } catch {
+    // The server may already be closed.
+  }
+  try {
+    await app.close();
+  } catch {
+    // Shutdown must still release the database.
+  }
+  try {
+    db.close();
+  } catch {
+    // Ignore close failures during shutdown.
+  }
+  clearTimeout(force);
+  process.exit(0);
 }
 
 server.on('error', (error) => {
@@ -76,5 +88,9 @@ server.listen(config.port, config.host, () => {
   }
 });
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => {
+  void shutdown('SIGINT');
+});
+process.on('SIGTERM', () => {
+  void shutdown('SIGTERM');
+});
