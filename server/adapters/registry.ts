@@ -1,6 +1,7 @@
 import { ApiError, errorStatus } from '../../shared/errors.ts';
 import type { AdapterKind } from '../../shared/types.ts';
 import { createOpenAiAdapter } from './openai.ts';
+import { createOpenRouterAdapter } from './openrouter.ts';
 import type { ProviderAdapter } from './types.ts';
 
 export interface AdapterRegistry {
@@ -12,6 +13,7 @@ export function createAdapterRegistry(
 ): AdapterRegistry {
   const adapters: Partial<Record<AdapterKind, ProviderAdapter>> = {
     openai: createOpenAiAdapter(),
+    openrouter: createOpenRouterAdapter(),
     ...overrides,
   };
   return {

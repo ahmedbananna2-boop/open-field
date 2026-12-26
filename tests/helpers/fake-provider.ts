@@ -133,6 +133,7 @@ export async function startFakeProvider(defaultHandler?: FakeHandler): Promise<F
     port,
     baseUrl: `http://127.0.0.1:${port}`,
     requests,
+    log: requests,
     on(path: string, handler: FakeHandler) {
       addRoute(null, path, handler);
     },
