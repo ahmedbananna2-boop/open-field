@@ -264,6 +264,24 @@ test('non-loopback app: requires the bearer token and accepts the configured one
   assert.equal(parseError(evilHost.body).code, 'unauthorized');
 });
 
+test('non-loopback app: loopback Host spellings are rejected by the host allowlist', async () => {
+  const token = 'test-secret-token-123';
+  const dir = makeTempDir();
+  const config = loadConfig(
+    { OPENFIELD_DATA_DIR: path.join(dir, 'data'), PORT: '0', OPENFIELD_TOKEN: token },
+    ['--host', '0.0.0.0'],
+  );
+  const { port } = await bootApp({ ...config, staticDir: path.join(dir, 'dist') });
+
+  const api = await rawRequest(port, '/api/health', { headers: { Host: 'localhost:4780' } });
+  assert.equal(api.status, 403);
+  assert.equal(parseError(api.body).code, 'unauthorized');
+
+  const root = await rawRequest(port, '/', { headers: { Host: 'localhost:4780' } });
+  assert.equal(root.status, 403);
+  assert.equal(parseError(root.body).code, 'unauthorized');
+});
+
 test('non-loopback app: SSE endpoint also requires auth', async () => {
   const token = 'test-secret-token-123';
   const dir = makeTempDir();

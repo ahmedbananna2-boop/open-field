@@ -65,8 +65,8 @@ server.listen(config.port, config.host, () => {
   const displayHost =
     config.host.includes(':') && !config.host.startsWith('[') ? `[${config.host}]` : config.host;
   const url = `http://${displayHost}:${boundPort}`;
-  console.log(`Open Field listening at ${url}`);
   if (config.authRequired) {
+    console.log(`Open Field listening at ${url}`);
     console.log('Authentication is required for /api routes (the UI prompts for the access token).');
     if (config.tokenGenerated && config.token) {
       console.log(

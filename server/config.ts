@@ -121,13 +121,13 @@ export function loadConfig(
   const rawPort = args.port ?? (env.PORT?.trim() || undefined);
   const port = rawPort === undefined ? DEFAULT_PORT : parsePort(rawPort, 'port');
 
+  if (args.host !== undefined && args.host.trim() === '') {
+    throw new Error('--host requires a value');
+  }
   const rawHost = args.host ?? (env.HOST?.trim() || undefined);
   const host = rawHost === undefined ? DEFAULT_HOST : rawHost.trim();
   if (!host || /[\s/]/.test(host) || host.includes('://')) {
     throw new Error(`Invalid host: ${rawHost ?? ''}`);
-  }
-  if (args.host !== undefined && args.host.trim() === '') {
-    throw new Error('Invalid host: --host requires a value');
   }
 
   const dataDir = resolveDataDir(env);

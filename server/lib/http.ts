@@ -205,10 +205,11 @@ export function parseHostHeader(hostHeader: string | undefined): string | null {
 }
 
 /**
- * Loopback configurations accept only loopback Host names (localhost,
- * 127.0.0.1, ::1) to blunt DNS rebinding. Non-loopback configurations always
- * require a bearer token and accept the configured host, loopback names, and
- * (when bound to a wildcard address) IP literals and `.local` names.
+ * Loopback configurations (authRequired=false) accept only loopback Host
+ * names (localhost, 127.0.0.1, ::1) to blunt DNS rebinding. Non-loopback
+ * configurations require a bearer token and accept only the configured
+ * host, wildcard IP literals, and `.local` names — loopback spellings are
+ * rejected even though the request may carry valid credentials.
  */
 export function isHostAllowed(
   hostHeader: string | undefined,
@@ -218,11 +219,8 @@ export function isHostAllowed(
   if (!hostname) {
     return false;
   }
-  if (isLoopbackHost(hostname)) {
-    return true;
-  }
   if (!config.authRequired) {
-    return false;
+    return isLoopbackHost(hostname);
   }
   const configured = normalizeHostname(config.host);
   if (hostname === configured) {
@@ -414,7 +412,7 @@ export async function serveAssetFile(
     const range = parseSingleRange(Array.isArray(rangeHeader) ? rangeHeader.join(',') : rangeHeader, size);
     if (!range) {
       const payload = Buffer.from(
-        JSON.stringify({ error: { code: 'invalid_request', message: 'Range not satisfiable.' } }),
+        JSON.stringify(toErrorPayload(new ApiError(416, 'invalid_request', 'Range not satisfiable.'))),
         'utf8',
       );
       res.writeHead(416, {
@@ -524,7 +522,7 @@ export function staticMimeType(filePath: string): string {
   return STATIC_MIME_TYPES[ext] ?? 'application/octet-stream';
 }
 
-function staticHeaders(filePath: string, size: number): Record<string, string | number> {
+export function staticHeaders(filePath: string, size: number): Record<string, string | number> {
   return {
     'Content-Type': staticMimeType(filePath),
     'Content-Length': size,
