@@ -15,6 +15,7 @@ import {
   serveStatic,
 } from './lib/http.ts';
 import { createRouter, type RouteHandler } from './lib/router.ts';
+import { registerConnectionsRoutes } from './routes/connections.ts';
 
 export interface AppDeps {
   config: Config;
@@ -45,6 +46,8 @@ export function createApp(deps: AppDeps): RequestListener {
   router.add('GET', '/api/events', (_req, res) => {
     writeSse(res, events);
   });
+
+  registerConnectionsRoutes(router, db, events);
 
   // -------------------------------------------------------------------------
   // Asset file range route. This is the single placeholder spot that Task 10
