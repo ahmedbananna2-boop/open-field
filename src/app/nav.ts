@@ -1,4 +1,4 @@
-import { House, type LucideIcon } from 'lucide-react';
+import { House, Plug, type LucideIcon } from 'lucide-react';
 
 export type NavPlacement = 'primary' | 'secondary' | 'footer';
 
@@ -26,5 +26,12 @@ export const NAV_ITEMS: NavItem[] = [
     end: true,
     placement: 'primary',
     mobileTab: true,
+  },
+  {
+    to: '/connections',
+    label: 'Connections',
+    icon: Plug,
+    placement: 'secondary',
+    more: true,
   },
 ];

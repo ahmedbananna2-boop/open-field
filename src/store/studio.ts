@@ -114,6 +114,7 @@ export interface StudioState {
   forgetToken(): Promise<void>;
   refreshConnections(): Promise<void>;
   loadModels(connectionId: string, force?: boolean): Promise<void>;
+  setModelsForConnection(connectionId: string, models: ModelRecord[]): void;
   updateSettings(patch: Partial<AppSettings>): Promise<boolean>;
   refreshFolders(): Promise<void>;
   refreshActiveGenerations(): Promise<void>;
@@ -324,6 +325,16 @@ export const useStudio = create<StudioState>((set, get) => {
       }
     },
 
+    setModelsForConnection(connectionId: string, models: ModelRecord[]) {
+      set((current) => ({
+        modelsByConnection: {
+          ...current.modelsByConnection,
+          [connectionId]: models,
+        },
+        modelsLoading: { ...current.modelsLoading, [connectionId]: false },
+      }));
+    },
+
     async updateSettings(patch: Partial<AppSettings>) {
       const base = get().settings ?? DEFAULT_SETTINGS;
       const next: AppSettings = {
@@ -386,7 +397,15 @@ export const useStudio = create<StudioState>((set, get) => {
             delete modelsLoading[event.connectionId];
             return { modelsByConnection, modelsLoading };
           });
-          void get().refreshConnections();
+          void (async () => {
+            await get().refreshConnections();
+            const stillExists = get().connections.some(
+              (connection) => connection.id === event.connectionId,
+            );
+            if (stillExists && get().modelsByConnection[event.connectionId] === undefined) {
+              await get().loadModels(event.connectionId, true);
+            }
+          })();
           break;
         }
         case 'folders.updated': {

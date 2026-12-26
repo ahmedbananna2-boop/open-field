@@ -6,14 +6,10 @@ import {
   Film,
   Image as ImageIcon,
   Images,
-  Loader2,
   Plug,
-  Sparkles,
 } from 'lucide-react';
-import type { AssetView, Connection } from '../../shared/types.ts';
-import { ApiClientError, api } from '../api/client.ts';
-import { BrandMark } from './BrandMark.tsx';
-import { Button } from '../components/Button.tsx';
+import type { AssetView } from '../../shared/types.ts';
+import { api } from '../api/client.ts';
 import { EmptyState } from '../components/EmptyState.tsx';
 import { ErrorState } from '../components/ErrorState.tsx';
 import { Skeleton } from '../components/Skeleton.tsx';
@@ -22,107 +18,7 @@ import { formatRelativeTime } from '../lib/format.ts';
 import { useAssetMedia } from '../lib/useAssetMedia.ts';
 import { useResource } from '../lib/useResource.ts';
 import { useStudio } from '../store/studio.ts';
-
-function demoError(error: unknown): string {
-  if (error instanceof ApiClientError) {
-    return error.message;
-  }
-  return 'Could not start Demo mode. Check that the Open Field server is running and try again.';
-}
-
-function HomeWelcome() {
-  const refreshConnections = useStudio((state) => state.refreshConnections);
-  const loadModels = useStudio((state) => state.loadModels);
-  const toast = useStudio((state) => state.toast);
-  const [working, setWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function tryDemo(): Promise<void> {
-    if (working) {
-      return;
-    }
-    setWorking(true);
-    setError(null);
-    try {
-      const created = await api<{ connection: Connection }>('/api/connections', {
-        method: 'POST',
-        body: { adapter: 'demo', name: 'Demo' },
-      });
-      const connection = created.connection;
-      let syncFailed = false;
-      try {
-        await api(`/api/connections/${encodeURIComponent(connection.id)}/sync`, { method: 'POST' });
-      } catch {
-        syncFailed = true;
-      }
-      await refreshConnections();
-      await loadModels(connection.id, true);
-      if (syncFailed) {
-        toast('Demo was connected, but its sample models could not be synced yet.', 'warning');
-      } else {
-        toast('Demo mode is ready.', 'success');
-      }
-    } catch (caught) {
-      setError(demoError(caught));
-    } finally {
-      setWorking(false);
-    }
-  }
-
-  return (
-    <div className="home-welcome">
-      <div className="home-welcome__copy">
-        <BrandMark size={58} className="home-welcome__mark" />
-        <p className="eyebrow mono">OPEN FIELD / LOCAL STUDIO</p>
-        <h1 className="home-welcome__title">Open Field</h1>
-        <p className="home-welcome__pitch">
-          A local-first studio for images and video, powered by the models you connect.
-        </p>
-        <div className="home-welcome__actions">
-          <Button
-            variant="primary"
-            onClick={() => void tryDemo()}
-            disabled={working}
-            aria-busy={working}
-          >
-            {working ? (
-              <>
-                <Loader2 size={17} className="spin" aria-hidden="true" />
-                Starting Demo…
-              </>
-            ) : (
-              <>
-                <Sparkles size={17} aria-hidden="true" />
-                Try Demo mode
-              </>
-            )}
-          </Button>
-        </div>
-        <p className="home-welcome__hint">
-          Demo runs locally with bundled sample media. No key, no network needed.
-        </p>
-        {error ? (
-          <p className="inline-alert inline-alert--danger" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </div>
-
-      <div className="horizon-art" aria-hidden="true">
-        <span className="horizon-art__crop horizon-art__crop--tl" />
-        <span className="horizon-art__crop horizon-art__crop--tr" />
-        <span className="horizon-art__crop horizon-art__crop--bl" />
-        <span className="horizon-art__crop horizon-art__crop--br" />
-        <span className="horizon-art__sun" />
-        <span className="horizon-art__halo" />
-        <span className="horizon-art__line" />
-        <span className="horizon-art__ridge horizon-art__ridge--back" />
-        <span className="horizon-art__ridge horizon-art__ridge--front" />
-        <span className="horizon-art__caption mono">FRAME 01 · OPEN FIELD · FIRST LIGHT</span>
-      </div>
-    </div>
-  );
-}
+import { Onboarding, type SetupNotice } from '../features/connections/Onboarding.tsx';
 
 function ImageThumb({ assetId }: { assetId: string }) {
   const { src, loading, error, retry } = useAssetMedia(assetId);
@@ -215,7 +111,13 @@ function greetingForNow(): string {
   return 'Good evening';
 }
 
-function HomeConnected() {
+function HomeConnected({
+  notice,
+  onDismissNotice,
+}: {
+  notice: SetupNotice | null;
+  onDismissNotice: () => void;
+}) {
   const connections = useStudio((state) => state.connections);
   const resyncVersion = useStudio((state) => state.resyncVersion);
   const assetsVersion = useStudio((state) => state.assetsVersion);
@@ -242,6 +144,18 @@ function HomeConnected() {
           <span>01</span>
         </div>
       </header>
+
+      {notice ? (
+        <div
+          className={`home__notice home__notice--${notice.tone}`}
+          role={notice.tone === 'danger' ? 'alert' : 'status'}
+        >
+          <p className="home__notice-copy">{notice.message}</p>
+          <button type="button" className="text-button" onClick={onDismissNotice}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
 
       <section className="home__section" aria-labelledby="quick-actions-heading">
         <h2 className="section-title" id="quick-actions-heading">
@@ -379,5 +293,9 @@ function HomeConnected() {
 
 export default function HomePage() {
   const connections = useStudio((state) => state.connections);
-  return connections.length === 0 ? <HomeWelcome /> : <HomeConnected />;
+  const [notice, setNotice] = useState<SetupNotice | null>(null);
+  if (connections.length === 0) {
+    return <Onboarding onReady={(next) => setNotice(next ?? null)} />;
+  }
+  return <HomeConnected notice={notice} onDismissNotice={() => setNotice(null)} />;
 }
