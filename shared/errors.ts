@@ -48,8 +48,8 @@ export class ApiError extends Error {
 
 const ERROR_STATUS: Record<ErrorCode, number> = {
   invalid_request: 400,
-  missing_capability: 400,
-  unsupported_value: 400,
+  missing_capability: 422,
+  unsupported_value: 422,
   not_found: 404,
   unauthorized: 401,
   conflict: 409,
