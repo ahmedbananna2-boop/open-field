@@ -18,6 +18,7 @@ import type { JobOptions } from './jobs/queue.ts';
 import { registerAssetsRoutes } from './routes/assets.ts';
 import { registerCompileRoutes } from './routes/compile.ts';
 import { registerConnectionsRoutes } from './routes/connections.ts';
+import { registerEnhanceRoutes } from './routes/enhance.ts';
 import { registerFoldersRoutes } from './routes/folders.ts';
 import { registerGenerationsRoutes } from './routes/generations.ts';
 import { registerMetaRoutes } from './routes/meta.ts';
@@ -77,6 +78,7 @@ export function createApp(deps: AppDeps): OpenFieldApp {
   registerAssetsRoutes(router, db, events, config);
   registerFoldersRoutes(router, db, events);
   registerCompileRoutes(router, db, registry, config.dataDir);
+  registerEnhanceRoutes(router, db, registry);
   registerGenerationsRoutes(router, db, registry, manager, config.dataDir, deps.now);
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
