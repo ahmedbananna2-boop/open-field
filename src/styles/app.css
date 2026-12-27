@@ -2813,8 +2813,8 @@ a.recent-card:hover {
 
 .connection-card__meta {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
   margin: 0;
   padding: 12px 28px 0 0;
   border-top: 1px solid var(--hairline-soft);
@@ -3773,10 +3773,6 @@ a.recent-card:hover {
   .setup-routes,
   .connection-list {
     grid-template-columns: 1fr;
-  }
-
-  .connection-card__meta {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
