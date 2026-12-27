@@ -4,6 +4,7 @@ import type {
   AdapterKind,
   CapabilityOverrides,
   Connection,
+  GenerationKind,
   ModelDescriptor,
   ModelRecord,
 } from '../../../shared/types.ts';
@@ -252,10 +253,27 @@ export interface ModelOptionGroup {
 
 export interface GroupModelOptionsSettings {
   chatOnly?: boolean;
+  kind?: GenerationKind;
   compatible?: (record: ModelRecord, connection: Connection) => string | null;
   favorites?: string[];
   includeDisabled?: boolean;
   includeDemo?: boolean;
+}
+
+export function modelMatchesFilter(
+  descriptor: ModelDescriptor,
+  filter: { chatOnly?: boolean; kind?: GenerationKind },
+): boolean {
+  if (filter.chatOnly) {
+    return Boolean(descriptor.chat);
+  }
+  if (filter.kind === 'image') {
+    return Boolean(descriptor.image);
+  }
+  if (filter.kind === 'video') {
+    return Boolean(descriptor.video);
+  }
+  return true;
 }
 
 export function groupModelOptions(
@@ -276,9 +294,7 @@ export function groupModelOptions(
       continue;
     }
     const listed = modelsByConnection[connection.id] ?? [];
-    const filtered = options.chatOnly
-      ? listed.filter((record) => Boolean(record.descriptor.chat))
-      : listed;
+    const filtered = listed.filter((record) => modelMatchesFilter(record.descriptor, options));
     if (filtered.length === 0) {
       continue;
     }

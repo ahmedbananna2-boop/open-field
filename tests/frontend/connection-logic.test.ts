@@ -921,3 +921,46 @@ test('pricing prefill reads existing pricing sections and base URL trimming keep
     assert.equal(kept.payload.baseUrl, 'https://example.com/openai/v1');
   }
 });
+
+test('groupModelOptions filters by picker kind and keeps favorites only on matching models', () => {
+  const alpha = connection({ id: 'con_alpha', name: 'Alpha' });
+  const textOnly = connection({ id: 'con_text', name: 'Text only' });
+  const modelsByConnection: Record<string, ModelRecord[]> = {
+    con_alpha: [
+      record(
+        { connectionId: 'con_alpha', modelId: 'chat-1', chat: { tools: true } },
+        { connectionId: 'con_alpha', modelId: 'chat-1' },
+      ),
+      record(
+        { connectionId: 'con_alpha', modelId: 'image-1', image: { generate: true } },
+        { connectionId: 'con_alpha', modelId: 'image-1' },
+      ),
+      record(
+        { connectionId: 'con_alpha', modelId: 'video-1', video: { textToVideo: true } },
+        { connectionId: 'con_alpha', modelId: 'video-1' },
+      ),
+    ],
+    con_text: [
+      record(
+        { connectionId: 'con_text', modelId: 'chat-2', chat: {} },
+        { connectionId: 'con_text', modelId: 'chat-2' },
+      ),
+    ],
+  };
+
+  const images = groupModelOptions([alpha, textOnly], modelsByConnection, {
+    kind: 'image',
+    favorites: ['con_alpha::image-1', 'con_alpha::chat-1'],
+  });
+  assert.deepEqual(images.map((group) => group.connection.id), ['con_alpha']);
+  assert.deepEqual(images[0]!.models.map((option) => option.record.modelId), ['image-1']);
+  assert.equal(images[0]!.models[0]!.favorite, true);
+
+  const videos = groupModelOptions([alpha, textOnly], modelsByConnection, { kind: 'video' });
+  assert.deepEqual(videos.map((group) => group.connection.id), ['con_alpha']);
+  assert.deepEqual(videos[0]!.models.map((option) => option.record.modelId), ['video-1']);
+
+  const chat = groupModelOptions([alpha, textOnly], modelsByConnection, { chatOnly: true });
+  assert.deepEqual(chat.map((group) => group.connection.id), ['con_alpha', 'con_text']);
+  assert.deepEqual(chat[0]!.models.map((option) => option.record.modelId), ['chat-1']);
+});
