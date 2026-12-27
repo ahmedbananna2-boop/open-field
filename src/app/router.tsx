@@ -4,10 +4,15 @@ import { PageSkeleton } from '../components/Skeleton.tsx';
 import { Shell } from './Shell.tsx';
 
 const HomePage = lazy(() => import('./HomePage.tsx'));
-const ConnectionsPage = lazy(() => import('../features/connections/ConnectionsPage.tsx'));
-const ConnectionDetailPage = lazy(() => import('../features/connections/ConnectionDetailPage.tsx'));
 const ImagePage = lazy(() => import('../features/create/ImagePage.tsx'));
 const VideoPage = lazy(() => import('../features/create/VideoPage.tsx'));
+const LibraryPage = lazy(() => import('../features/library/LibraryPage.tsx'));
+const AssetDetailPage = lazy(() => import('../features/library/AssetDetailPage.tsx'));
+const ActivityPage = lazy(() => import('../features/activity/ActivityPage.tsx'));
+const ConnectionsPage = lazy(() => import('../features/connections/ConnectionsPage.tsx'));
+const ConnectionDetailPage = lazy(() => import('../features/connections/ConnectionDetailPage.tsx'));
+const SettingsPage = lazy(() => import('../features/settings/SettingsPage.tsx'));
+const AboutPage = lazy(() => import('../features/settings/AboutPage.tsx'));
 
 function SuspendedPage({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageSkeleton />}>{children}</Suspense>;
@@ -23,6 +28,46 @@ export const router = createBrowserRouter([
         element: (
           <SuspendedPage>
             <HomePage />
+          </SuspendedPage>
+        ),
+      },
+      {
+        path: '/image',
+        element: (
+          <SuspendedPage>
+            <ImagePage />
+          </SuspendedPage>
+        ),
+      },
+      {
+        path: '/video',
+        element: (
+          <SuspendedPage>
+            <VideoPage />
+          </SuspendedPage>
+        ),
+      },
+      {
+        path: '/library',
+        element: (
+          <SuspendedPage>
+            <LibraryPage />
+          </SuspendedPage>
+        ),
+      },
+      {
+        path: '/library/:assetId',
+        element: (
+          <SuspendedPage>
+            <AssetDetailPage />
+          </SuspendedPage>
+        ),
+      },
+      {
+        path: '/activity',
+        element: (
+          <SuspendedPage>
+            <ActivityPage />
           </SuspendedPage>
         ),
       },
@@ -43,18 +88,18 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: '/image',
+        path: '/settings',
         element: (
           <SuspendedPage>
-            <ImagePage />
+            <SettingsPage />
           </SuspendedPage>
         ),
       },
       {
-        path: '/video',
+        path: '/settings/about',
         element: (
           <SuspendedPage>
-            <VideoPage />
+            <AboutPage />
           </SuspendedPage>
         ),
       },

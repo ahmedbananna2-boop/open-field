@@ -10,6 +10,7 @@ import {
   getGenerationView,
   listGenerationViews,
 } from '../stores/generations.ts';
+import { summarizeUsage } from '../../shared/usage.ts';
 
 export function registerGenerationsRoutes(
   router: Router,
@@ -56,6 +57,51 @@ export function registerGenerationsRoutes(
       offset: params.get('offset') ?? undefined,
     });
     sendJson(res, 200, result);
+  });
+
+  router.add('GET', '/api/generations/usage', (_req, res) => {
+    const rows = db.all<{
+      status: string;
+      cost_estimate_usd: number | null;
+      cost_actual_usd: number | null;
+      compiled_json: string | null;
+    }>(
+      'SELECT status, cost_estimate_usd, cost_actual_usd, compiled_json FROM generations',
+    );
+    const items = rows.map((row) => {
+      let adapter = '';
+      let basis: string | null = null;
+      let usd: number | null = null;
+      if (row.compiled_json) {
+        try {
+          const parsed = JSON.parse(row.compiled_json) as {
+            target?: { adapter?: unknown };
+            estimate?: { basis?: unknown; usd?: unknown };
+          };
+          if (typeof parsed?.target?.adapter === 'string') {
+            adapter = parsed.target.adapter;
+          }
+          if (typeof parsed?.estimate?.basis === 'string') {
+            basis = parsed.estimate.basis;
+          }
+          if (typeof parsed?.estimate?.usd === 'number' && Number.isFinite(parsed.estimate.usd)) {
+            usd = parsed.estimate.usd;
+          }
+        } catch {
+          // Ignore malformed compiled reports; treat as unknown adapter/estimate.
+        }
+      }
+      return {
+        status: row.status,
+        costActualUsd: row.cost_actual_usd,
+        costEstimateUsd: row.cost_estimate_usd,
+        compiled: {
+          target: { adapter },
+          estimate: { basis, usd },
+        },
+      };
+    });
+    sendJson(res, 200, { summary: summarizeUsage(items) });
   });
 
   router.add('GET', '/api/generations/:id', (_req, res, ctx) => {

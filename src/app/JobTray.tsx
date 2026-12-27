@@ -3,19 +3,8 @@ import { Link } from 'react-router-dom';
 import { Clapperboard, Film, Image as ImageIcon, Loader2, X } from 'lucide-react';
 import type { GenerationView } from '../../shared/types.ts';
 import { ApiClientError, api } from '../api/client.ts';
+import { errorHint, statusLabel } from '../features/activity/activity-logic.ts';
 import { useStudio } from '../store/studio.ts';
-
-function statusText(generation: GenerationView): string {
-  if (generation.status === 'queued' || generation.job.state === 'queued') {
-    return generation.queuePosition !== null && generation.queuePosition !== undefined
-      ? `Queued · #${generation.queuePosition}`
-      : 'Queued';
-  }
-  if (generation.job.state === 'polling') {
-    return 'Rendering at provider';
-  }
-  return 'Running';
-}
 
 function isStillActive(generation: GenerationView): boolean {
   return generation.status === 'queued' || generation.status === 'running';
@@ -133,8 +122,11 @@ export function JobTray() {
                     </p>
                     <p className="job-row__status" aria-live="polite">
                       <span className="spinner spinner--small" aria-hidden="true" />
-                      {statusText(generation)}
+                      {statusLabel(generation)}
                     </p>
+                    {generation.error ? (
+                      <p className="field__hint">{errorHint(generation.error) || generation.error.message}</p>
+                    ) : null}
                   </div>
                   <button
                     type="button"

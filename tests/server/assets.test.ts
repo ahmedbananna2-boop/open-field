@@ -361,7 +361,11 @@ test('library listing filters, searches, sorts, and paginates', async () => {
      VALUES ('gen_video', 'video', 'completed', 'auto', ?, 'm_video', '{}', ?, 'waves at 山田',
        '{"n":1,"resolution":"720p"}', 0.2, 0.9, '[]', '[]', '2026-01-01T00:00:00.000Z')`,
     connectionId,
-    JSON.stringify({ finalPrompt: 'final vid' }),
+    JSON.stringify({
+      finalPrompt: 'final vid',
+      target: { adapter: 'openai' },
+      estimate: { basis: 'estimate' },
+    }),
   );
   db.run(
     `INSERT INTO generations
@@ -497,11 +501,15 @@ test('library listing filters, searches, sorts, and paginates', async () => {
     params: { n: 1, resolution: '720p' },
     costEstimateUsd: 0.2,
     costActualUsd: 0.9,
+    adapter: 'openai',
+    estimateBasis: 'estimate',
   });
   assert.strictEqual(videoDetail.text.includes(config.dataDir), false);
   const imageDetail = await api('GET', `/api/assets/${generatedImage.id}`);
   assert.strictEqual(imageDetail.json.asset.generation.compiledPrompt, null);
   assert.strictEqual(imageDetail.json.asset.generation.costActualUsd, null);
+  assert.strictEqual(imageDetail.json.asset.generation.adapter, null);
+  assert.strictEqual(imageDetail.json.asset.generation.estimateBasis, null);
   assert.deepEqual(imageDetail.json.asset.generation.params, { n: 2 });
   assert.strictEqual((await api('GET', '/api/assets/ast_missing')).status, 404);
 });

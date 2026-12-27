@@ -210,6 +210,8 @@ export interface AssetGenerationSummary {
   params: Record<string, unknown>;
   costEstimateUsd: number | null;
   costActualUsd: number | null;
+  adapter: AdapterKind | null;
+  estimateBasis: CostEstimate['basis'] | null;
 }
 
 /** Public asset shape returned by the API; never includes filesystem paths. */

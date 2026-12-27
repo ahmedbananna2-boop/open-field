@@ -6,7 +6,6 @@ import type {
   AssetView,
   GenerationView,
   InputRole,
-  ModelDescriptor,
 } from '../../../shared/types.ts';
 import { hydrateComposer, type ComposerState } from './composer-logic.ts';
 import { ConnectPrompt } from './ConnectPrompt';
@@ -27,11 +26,23 @@ export function WorkspacePage({ kind, direction }: WorkspacePageProps) {
   const connections = useStudio((state) => state.connections);
   const settings = useStudio((state) => state.settings);
   const modelsByConnection = useStudio((state) => state.modelsByConnection);
+  const loadModels = useStudio((state) => state.loadModels);
   const toast = useStudio((state) => state.toast);
   const [searchParams, setSearchParams] = useSearchParams();
   const [handoffInput, setHandoffInput] = useState<HandoffInput | null>(null);
   const [handoffState, setHandoffState] = useState<ComposerState | null>(null);
+  const [pendingGeneration, setPendingGeneration] = useState<GenerationView | null>(null);
   const consumedRef = useRef(false);
+
+  // Deep links into a workspace (Regenerate, Use as input) need model
+  // descriptors immediately, not only after visiting Connections/Settings.
+  useEffect(() => {
+    for (const connection of connections) {
+      if (connection.enabled) {
+        void loadModels(connection.id);
+      }
+    }
+  }, [connections, loadModels]);
 
   useEffect(() => {
     if (consumedRef.current) {
@@ -64,31 +75,7 @@ export function WorkspacePage({ kind, direction }: WorkspacePageProps) {
           const response = await api<{ generation: GenerationView }>(
             `/api/generations/${encodeURIComponent(fromGeneration)}`,
           );
-          const generation = response.generation;
-          if (generation.kind !== kind) {
-            toast('That generation is not an ' + kind + '.', 'danger');
-          } else {
-            const target = generation.intent.target;
-            let descriptor: ModelDescriptor | null = null;
-            if (target.mode === 'pinned') {
-              const records = modelsByConnection[target.connectionId] ?? [];
-              const record = records.find((item) => item.modelId === target.modelId);
-              if (record) {
-                descriptor = record.descriptor;
-              }
-            }
-            if (descriptor) {
-              const hydrated = hydrateComposer(
-                generation.intent,
-                kind,
-                settings ?? DEFAULT_SETTINGS,
-                descriptor,
-              );
-              if (hydrated) {
-                setHandoffState(hydrated);
-              }
-            }
-          }
+          setPendingGeneration(response.generation);
         } catch {
           toast('That generation could not be loaded.', 'danger');
         } finally {
@@ -96,7 +83,45 @@ export function WorkspacePage({ kind, direction }: WorkspacePageProps) {
         }
       })();
     }
-  }, [searchParams, kind, modelsByConnection, settings, toast, setSearchParams]);
+  }, [searchParams, toast, setSearchParams]);
+
+  // Hydrate once the descriptor for the generation's model has loaded.
+  useEffect(() => {
+    if (!pendingGeneration) {
+      return;
+    }
+    const generation = pendingGeneration;
+    if (generation.kind !== kind) {
+      toast('That generation is not an ' + kind + '.', 'danger');
+      setPendingGeneration(null);
+      return;
+    }
+    const target = generation.intent.target;
+    const connectionId =
+      target.mode === 'pinned' ? target.connectionId : generation.connectionId;
+    const modelId = target.mode === 'pinned' ? target.modelId : generation.modelId;
+    const records = modelsByConnection[connectionId];
+    if (!records) {
+      void loadModels(connectionId);
+      return;
+    }
+    const record = records.find((item) => item.modelId === modelId);
+    if (!record) {
+      toast('That generation could not be loaded.', 'danger');
+      setPendingGeneration(null);
+      return;
+    }
+    const hydrated = hydrateComposer(
+      generation.intent,
+      kind,
+      settings ?? DEFAULT_SETTINGS,
+      record.descriptor,
+    );
+    if (hydrated) {
+      setHandoffState(hydrated);
+    }
+    setPendingGeneration(null);
+  }, [pendingGeneration, modelsByConnection, settings, kind, toast, loadModels]);
 
   const hasEnabled = connections.some((connection) => connection.enabled);
 

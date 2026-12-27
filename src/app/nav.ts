@@ -1,4 +1,14 @@
-import { Clapperboard, House, Image as ImageIcon, Plug, type LucideIcon } from 'lucide-react';
+import {
+  Activity,
+  Clapperboard,
+  FolderOpen,
+  House,
+  Image as ImageIcon,
+  Plug,
+  Settings,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react';
 
 export type NavPlacement = 'primary' | 'secondary' | 'footer';
 
@@ -15,8 +25,8 @@ export interface NavItem {
 }
 
 /**
- * Phase-gated navigation. Entries are added by the task that ships the page;
- * the shell renders only entries present here.
+ * Phase-gated navigation. Phase 1 ships Home, Image, Video, Library, Activity,
+ * Connections, Settings, and What's New.
  */
 export const NAV_ITEMS: NavItem[] = [
   {
@@ -42,10 +52,39 @@ export const NAV_ITEMS: NavItem[] = [
     mobileTab: true,
   },
   {
+    to: '/library',
+    label: 'Library',
+    icon: FolderOpen,
+    placement: 'primary',
+    mobileTab: true,
+  },
+  {
+    to: '/activity',
+    label: 'Activity',
+    icon: Activity,
+    placement: 'primary',
+    more: true,
+  },
+  {
     to: '/connections',
     label: 'Connections',
     icon: Plug,
     placement: 'secondary',
+    more: true,
+  },
+  {
+    to: '/settings',
+    label: 'Settings',
+    icon: Settings,
+    end: true,
+    placement: 'secondary',
+    more: true,
+  },
+  {
+    to: '/settings/about',
+    label: "What's New",
+    icon: Sparkles,
+    placement: 'footer',
     more: true,
   },
 ];

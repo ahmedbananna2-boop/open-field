@@ -1,10 +1,12 @@
 import { ApiError } from '../../shared/errors.ts';
 import type {
+  AdapterKind,
   Asset,
   AssetGenerationSummary,
   AssetKind,
   AssetSource,
   AssetView,
+  CostEstimate,
   GenerationKind,
 } from '../../shared/types.ts';
 import type { Db, SqlParam } from '../db.ts';
@@ -269,11 +271,31 @@ function getGenerationSummary(db: Db, id: string): AssetGenerationSummary | null
     return null;
   }
   let compiledPrompt: string | null = null;
+  let adapter: AdapterKind | null = null;
+  let estimateBasis: CostEstimate['basis'] | null = null;
   if (row.compiled_json !== null && row.compiled_json.length > 0) {
     try {
       const parsed = JSON.parse(row.compiled_json) as unknown;
-      if (isPlainObject(parsed) && typeof parsed.finalPrompt === 'string') {
-        compiledPrompt = parsed.finalPrompt;
+      if (isPlainObject(parsed)) {
+        if (typeof parsed.finalPrompt === 'string') {
+          compiledPrompt = parsed.finalPrompt;
+        }
+        if (
+          isPlainObject(parsed.target) &&
+          (parsed.target.adapter === 'openai' ||
+            parsed.target.adapter === 'openrouter' ||
+            parsed.target.adapter === 'demo')
+        ) {
+          adapter = parsed.target.adapter;
+        }
+        if (
+          isPlainObject(parsed.estimate) &&
+          (parsed.estimate.basis === 'local' ||
+            parsed.estimate.basis === 'estimate' ||
+            parsed.estimate.basis === 'unknown')
+        ) {
+          estimateBasis = parsed.estimate.basis;
+        }
       }
     } catch {
       compiledPrompt = null;
@@ -290,6 +312,8 @@ function getGenerationSummary(db: Db, id: string): AssetGenerationSummary | null
     params: parseJsonObject(row.params_json),
     costEstimateUsd: row.cost_estimate_usd === null ? null : Number(row.cost_estimate_usd),
     costActualUsd: row.cost_actual_usd === null ? null : Number(row.cost_actual_usd),
+    adapter,
+    estimateBasis,
   };
 }
 
