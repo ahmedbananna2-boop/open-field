@@ -76,7 +76,7 @@ test('usePwaUpdate registers the service worker and handles SKIP_WAITING', () =>
 
 test('GET /sw.js sets the pinned cache headers', async () => {
   const app = await bootTestApp({
-    seed(db, config) {
+    seed(_db, config) {
       writeFileSync(path.join(config.staticDir, 'sw.js'), 'self.skipWaiting()');
     },
   });
