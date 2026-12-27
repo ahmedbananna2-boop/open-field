@@ -24,9 +24,13 @@ function abortLike(): Error {
 /**
  * Upload a file as raw bytes to `POST /api/uploads?name=<encoded>`.
  *
- * The body is the File itself (never multipart). The bearer token is attached
- * only when one is configured; 401 responses notify the auth listener and
- * every non-2xx/network failure becomes an ApiClientError.
+ * The body is the file's raw bytes read into memory first (not the File
+ * object itself, which Android WebViews can fail to stream with
+ * ERR_UPLOAD_FILE_CHANGED), sent as a raw body (never multipart). The bearer
+ * token is attached only when one is configured; 401 responses notify the
+ * auth listener and every non-2xx/network failure becomes an ApiClientError,
+ * while an unreadable picked file gets its own file_unreadable error instead
+ * of being blamed on the server connection.
  */
 export async function uploadAsset(file: File, opts: UploadAssetOptions = {}): Promise<Asset> {
   const params = [`name=${encodeURIComponent(file.name)}`];
@@ -43,12 +47,23 @@ export async function uploadAsset(file: File, opts: UploadAssetOptions = {}): Pr
     headers.set('Authorization', `Bearer ${token}`);
   }
 
+  let body: ArrayBuffer;
+  try {
+    body = await file.arrayBuffer();
+  } catch {
+    throw new ApiClientError(
+      0,
+      'file_unreadable',
+      "Couldn't read the selected file. Choose it again; if it lives in the cloud, download it to this device first.",
+    );
+  }
+
   let response: Response;
   try {
     response = await getClientFetch()(path, {
       method: 'POST',
       headers,
-      body: file,
+      body,
       signal: opts.signal,
     });
   } catch (error) {

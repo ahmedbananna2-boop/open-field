@@ -35,7 +35,7 @@ function assetPayload(overrides: Record<string, unknown> = {}) {
   };
 }
 
-test('uploadAsset posts raw bytes to /api/uploads?name= with no auth header and no multipart wrapper', async () => {
+test('uploadAsset posts raw bytes read into memory to /api/uploads?name= with no auth header and no multipart wrapper', async () => {
   let capturedUrl = '';
   let capturedInit: RequestInit | null = null;
   configureClient({
@@ -54,13 +54,43 @@ test('uploadAsset posts raw bytes to /api/uploads?name= with no auth header and 
   assert.equal(asset.name, 'Café 写真.png');
   assert.equal(capturedUrl, `/api/uploads?name=${encodeURIComponent('Café 写真.png')}`);
   assert.equal(capturedInit!.method, 'POST');
-  assert.equal(capturedInit!.body, file);
+  // The picked File is read into memory first: Android WebViews can reject
+  // streaming a freshly picked File with ERR_UPLOAD_FILE_CHANGED.
+  assert.notEqual(capturedInit!.body, file);
+  assert.ok(capturedInit!.body instanceof ArrayBuffer);
+  assert.equal(new TextDecoder().decode(capturedInit!.body as ArrayBuffer), 'png-bytes');
   const headers = new Headers(capturedInit!.headers);
   assert.equal(headers.get('content-type'), 'image/png');
   assert.equal(headers.has('authorization'), false);
-  // The raw file is sent, never a multipart wrapper.
+  // The raw bytes are sent, never a multipart wrapper.
   assert.equal(headers.has('content-disposition'), false);
   assert.equal(typeof (capturedInit!.body as { append?: unknown }).append, 'undefined');
+});
+
+test('uploadAsset reports an unreadable picked file without blaming the server connection', async () => {
+  let fetchCalled = false;
+  configureClient({
+    fetchImpl: async () => {
+      fetchCalled = true;
+      return new Response(JSON.stringify(assetPayload()), { status: 201 });
+    },
+  });
+  const file = new File(['x'], 'gone.png', { type: 'image/png' });
+  Object.defineProperty(file, 'arrayBuffer', {
+    value: async () => {
+      throw new DOMException('The requested file could not be read.', 'NotReadableError');
+    },
+  });
+  await assert.rejects(
+    () => uploadAsset(file),
+    (error: unknown) =>
+      error instanceof ApiClientError &&
+      error.status === 0 &&
+      error.code === 'file_unreadable' &&
+      error.message.startsWith("Couldn't read the selected file") &&
+      !error.message.includes('Open Field server'),
+  );
+  assert.equal(fetchCalled, false);
 });
 
 test('uploadAsset falls back to application/octet-stream and adds a bearer token only when configured', async () => {
