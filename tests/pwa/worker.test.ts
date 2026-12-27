@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { generateServiceWorker } from '../../scripts/pwa-template.ts';
 import { precacheFromDist } from '../../scripts/pwa-plugin.ts';
@@ -43,4 +43,32 @@ test('precacheFromDist excludes sw.js and /api/* and maps nested paths', async (
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('index.html links manifest, favicon, apple-touch-icon and sets theme-color', () => {
+  const html = readFileSync('index.html', 'utf8');
+  assert.ok(html.includes('rel="manifest" href="/manifest.webmanifest"'));
+  assert.ok(html.includes('rel="icon" href="/favicon.svg"'));
+  assert.ok(html.includes('rel="apple-touch-icon" href="/icons/apple-touch-icon.png"'));
+  assert.ok(html.includes('name="theme-color" content="#0B0E0B"'));
+});
+
+test('Shell renders UpdateBanner', () => {
+  const src = readFileSync('src/app/Shell.tsx', 'utf8');
+  assert.ok(src.includes('<UpdateBanner'));
+});
+
+test('UpdateBanner has exact copy and buttons', () => {
+  const src = readFileSync('src/app/UpdateBanner.tsx', 'utf8');
+  assert.ok(src.includes('A new version of Open Field is ready.'));
+  assert.ok(src.includes('Reload now'));
+  assert.ok(src.includes('Later'));
+});
+
+test('usePwaUpdate registers the service worker and handles SKIP_WAITING', () => {
+  const src = readFileSync('src/pwa/usePwaUpdate.ts', 'utf8');
+  assert.ok(src.includes('serviceWorker'));
+  assert.ok(src.includes('register'));
+  assert.ok(src.includes('SKIP_WAITING'));
+  assert.ok(src.includes('updateReady'));
 });

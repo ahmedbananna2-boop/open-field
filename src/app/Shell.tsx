@@ -4,6 +4,8 @@ import { MoreHorizontal } from 'lucide-react';
 import { Dialog } from '../components/Dialog.tsx';
 import { useStudio } from '../store/studio.ts';
 import { BrandMark } from './BrandMark.tsx';
+import { UpdateBanner } from './UpdateBanner.tsx';
+import { usePwaUpdate } from '../pwa/usePwaUpdate.ts';
 import { NAV_ITEMS, type NavItem } from './nav.ts';
 
 function ConnectionChip({ compact = false }: { compact?: boolean }) {
@@ -137,6 +139,7 @@ export function Shell() {
   const meta = useStudio((state) => state.meta);
   const [moreSheetPath, setMoreSheetPath] = useState<string | null>(null);
   const moreOpen = moreSheetPath === location.pathname;
+  const { updateReady, applyUpdate, dismiss } = usePwaUpdate();
   const moreItems = NAV_ITEMS.filter((item) => item.more === true);
   const primaryItems = NAV_ITEMS.filter((item) => item.placement === 'primary');
   const secondaryItems = NAV_ITEMS.filter((item) => item.placement === 'secondary');
@@ -145,6 +148,7 @@ export function Shell() {
 
   return (
     <div className="app-shell">
+      {updateReady ? <UpdateBanner onApply={applyUpdate} onDismiss={dismiss} /> : null}
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
