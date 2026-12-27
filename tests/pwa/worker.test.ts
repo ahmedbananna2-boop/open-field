@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { bootTestApp } from '../helpers/boot.ts';
 import path from 'node:path';
 import { generateServiceWorker } from '../../scripts/pwa-template.ts';
 import { precacheFromDist } from '../../scripts/pwa-plugin.ts';
@@ -71,4 +72,21 @@ test('usePwaUpdate registers the service worker and handles SKIP_WAITING', () =>
   assert.ok(src.includes('register'));
   assert.ok(src.includes('SKIP_WAITING'));
   assert.ok(src.includes('updateReady'));
+});
+
+test('GET /sw.js sets the pinned cache headers', async () => {
+  const app = await bootTestApp({
+    seed(db, config) {
+      writeFileSync(path.join(config.staticDir, 'sw.js'), 'self.skipWaiting()');
+    },
+  });
+  try {
+    const res = await app.request('GET', '/sw.js');
+    assert.equal(res.status, 200);
+    assert.equal(res.res.headers.get('Cache-Control'), 'no-cache, no-store, must-revalidate');
+    assert.equal(res.res.headers.get('Content-Type'), 'text/javascript; charset=utf-8');
+    assert.equal(res.res.headers.get('Service-Worker-Allowed'), '/');
+  } finally {
+    await app.close();
+  }
 });

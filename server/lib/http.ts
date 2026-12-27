@@ -561,12 +561,17 @@ export function staticMimeType(filePath: string): string {
 }
 
 export function staticHeaders(filePath: string, size: number): Record<string, string | number> {
-  return {
+  const headers: Record<string, string | number> = {
     'Content-Type': staticMimeType(filePath),
     'Content-Length': size,
     'Cache-Control': 'no-cache',
     'X-Content-Type-Options': 'nosniff',
   };
+  if (path.basename(filePath) === 'sw.js') {
+    headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+    headers['Service-Worker-Allowed'] = '/';
+  }
+  return headers;
 }
 
 async function fileSize(filePath: string): Promise<number | null> {
