@@ -4,6 +4,12 @@ All notable changes to Open Field are documented in this file.
 
 ## Unreleased
 
+### Fixed
+
+- Prompt Enhance now caps the chat request at 2048 completion tokens, so
+  credit-limited providers such as OpenRouter no longer reject the call for
+  reserving a model's full output window (shown as a 402 error).
+
 ## 0.1.1 — 2026-12-27
 
 ### Added

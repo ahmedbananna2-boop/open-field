@@ -11,6 +11,10 @@ import { getConnectionSecret } from '../stores/connections.ts';
 import { getModelRecord } from '../stores/models.ts';
 
 const ENHANCE_TIMEOUT_MS = 30_000;
+// Enhance outputs are short; reserve only a modest completion budget so
+// credit- or quota-based providers don't reject the call for the model's full
+// max output window (e.g. OpenRouter's 402 "requested up to 65536 tokens").
+const ENHANCE_MAX_TOKENS = 2048;
 const EMPTY_ENHANCED_MESSAGE = 'The model returned no enhanced prompt.';
 const MISSING_CHAT_MESSAGE = 'Select a chat model to enhance prompts.';
 
@@ -163,6 +167,7 @@ export function registerEnhanceRoutes(
             model: target.modelId,
             messages: buildEnhanceMessages(prompt, kind),
             temperature: 0.7,
+            max_tokens: ENHANCE_MAX_TOKENS,
           },
           signal,
         );

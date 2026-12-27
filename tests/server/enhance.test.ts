@@ -283,6 +283,7 @@ test('POST /api/enhance calls the chosen chat model, cleans the output, and pers
     const call = harness!.calls[0]!;
     assert.equal(call.req.model, 'chat-model');
     assert.equal(call.req.temperature, 0.7);
+    assert.equal(call.req.max_tokens, 2048);
     assert.equal(call.req.messages.length, 2);
     assert.equal(call.req.messages[0]!.role, 'system');
     assert.equal(call.req.messages[1]!.role, 'user');
