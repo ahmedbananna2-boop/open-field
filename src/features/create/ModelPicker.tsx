@@ -308,7 +308,7 @@ export function ModelPicker({
     } else if (event.key === 'End') {
       event.preventDefault();
       setActiveIndex(selectableIndices[selectableIndices.length - 1] ?? 0);
-    } else if (event.key === 'Enter') {
+    } else if (event.key === 'Enter' || (event.key === ' ' && screenKind === 'providers')) {
       if (event.target instanceof Element && event.target.closest('.model-picker__back')) {
         return;
       }
