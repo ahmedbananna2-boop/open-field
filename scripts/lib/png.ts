@@ -1,6 +1,6 @@
 import { deflateSync } from 'node:zlib';
 
-const CRC_TABLE: number[] = (() => {
+const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n += 1) {
     let c = n;
