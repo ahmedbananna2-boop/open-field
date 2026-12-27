@@ -205,6 +205,7 @@ export default function SettingsPage() {
                 connections={connections}
                 modelsByConnection={modelsByConnection}
                 allowAuto
+                kind="image"
                 ariaLabel="Default Image model"
               />
             </Field>
@@ -221,6 +222,7 @@ export default function SettingsPage() {
                 connections={connections}
                 modelsByConnection={modelsByConnection}
                 allowAuto
+                kind="video"
                 ariaLabel="Default Video model"
               />
             </Field>

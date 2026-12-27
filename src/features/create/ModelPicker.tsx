@@ -7,15 +7,24 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react';
-import { Check, ChevronDown, Search, Star } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  Star,
+} from 'lucide-react';
 import {
   favoriteKey,
   type Connection,
+  type GenerationKind,
   type ModelRecord,
   type Target,
 } from '../../../shared/types.ts';
 import { useStudio } from '../../store/studio.ts';
 import { groupModelOptions, type ModelOption } from '../connections/connection-logic.ts';
+import { modelCountLabel, providerSubtitle } from './model-picker-logic.ts';
 
 export interface ModelPickerProps {
   value: Target;
@@ -24,6 +33,7 @@ export interface ModelPickerProps {
   modelsByConnection: Record<string, ModelRecord[]>;
   allowAuto?: boolean;
   chatOnly?: boolean;
+  kind?: GenerationKind;
   compatible?: (record: ModelRecord, connection: Connection) => string | null;
   includeDemo?: boolean;
   disabled?: boolean;
@@ -39,14 +49,15 @@ interface PickerRow {
   connectionAdapter: Connection['adapter'];
 }
 
-type PickerEntry =
-  | { kind: 'auto'; key: string; section: 'auto'; hint?: string }
-  | {
-      kind: 'model';
-      key: string;
-      section: 'favorites' | 'demo' | string;
-      row: PickerRow;
-    };
+type PickerScreen =
+  | { kind: 'providers' }
+  | { kind: 'favorites' }
+  | { kind: 'connection'; connectionId: string };
+
+type ProviderEntry =
+  | { kind: 'auto'; key: 'auto'; hint?: string }
+  | { kind: 'favorites'; key: 'favorites'; count: number }
+  | { kind: 'connection'; key: string; connection: Connection; count: number };
 
 function textMatches(haystack: string, query: string): boolean {
   return query.length === 0 || haystack.toLowerCase().includes(query);
@@ -66,20 +77,6 @@ function rowMatches(row: PickerRow, query: string): boolean {
   );
 }
 
-function sectionLabel(entry: PickerEntry, rowsByConnection: Map<string, PickerRow>): string {
-  if (entry.kind === 'auto') {
-    return '';
-  }
-  if (entry.section === 'favorites') {
-    return 'Favorites';
-  }
-  if (entry.section === 'demo') {
-    return 'Demo';
-  }
-  const row = entry.row;
-  return rowsByConnection.get(row.option.record.connectionId)?.connectionName ?? row.connectionName;
-}
-
 export function ModelPicker({
   value,
   onChange,
@@ -87,6 +84,7 @@ export function ModelPicker({
   modelsByConnection,
   allowAuto = false,
   chatOnly = false,
+  kind,
   compatible,
   includeDemo = true,
   disabled = false,
@@ -97,11 +95,13 @@ export function ModelPicker({
   const listboxId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const favorites = useStudio((state) => state.settings?.favoriteModels ?? []);
   const updateSettings = useStudio((state) => state.updateSettings);
   const toast = useStudio((state) => state.toast);
   const [open, setOpen] = useState(false);
+  const [screen, setScreen] = useState<PickerScreen>({ kind: 'providers' });
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -109,12 +109,13 @@ export function ModelPicker({
     () =>
       groupModelOptions(connections, modelsByConnection, {
         chatOnly,
+        kind,
         compatible,
         favorites,
         includeDisabled: false,
         includeDemo,
       }),
-    [connections, modelsByConnection, chatOnly, compatible, favorites, includeDemo],
+    [connections, modelsByConnection, chatOnly, kind, compatible, favorites, includeDemo],
   );
 
   const rows: PickerRow[] = useMemo(
@@ -130,58 +131,66 @@ export function ModelPicker({
     [groups],
   );
 
-  const connectionNameById = useMemo(() => {
-    const map = new Map<string, PickerRow>();
-    for (const row of rows) {
-      map.set(row.option.record.connectionId, row);
+  const favoriteRows = useMemo(() => rows.filter((row) => row.option.favorite), [rows]);
+
+  const activeGroup =
+    screen.kind === 'connection'
+      ? groups.find((group) => group.connection.id === screen.connectionId)
+      : undefined;
+  const screenKind: PickerScreen['kind'] =
+    screen.kind === 'connection' && !activeGroup ? 'providers' : screen.kind;
+  const screenConnectionId =
+    screenKind === 'connection' && screen.kind === 'connection' ? screen.connectionId : null;
+  const screenKey = screenConnectionId ? `connection:${screenConnectionId}` : screenKind;
+
+  const providerEntries = useMemo(() => {
+    const out: ProviderEntry[] = [];
+    if (allowAuto && !chatOnly) {
+      out.push({ kind: 'auto', key: 'auto', hint: autoHint });
     }
-    return map;
-  }, [rows]);
+    if (favoriteRows.length > 0) {
+      out.push({ kind: 'favorites', key: 'favorites', count: favoriteRows.length });
+    }
+    for (const group of groups) {
+      out.push({
+        kind: 'connection',
+        key: `connection:${group.connection.id}`,
+        connection: group.connection,
+        count: group.models.length,
+      });
+    }
+    return out;
+  }, [allowAuto, chatOnly, autoHint, groups, favoriteRows]);
+
+  const screenRows: PickerRow[] = useMemo(() => {
+    if (screenKind === 'favorites') {
+      return favoriteRows;
+    }
+    if (screenKind === 'connection' && screenConnectionId) {
+      return rows.filter((row) => row.option.record.connectionId === screenConnectionId);
+    }
+    return [];
+  }, [screenKind, screenConnectionId, rows, favoriteRows]);
 
   const normalizedQuery = query.trim().toLowerCase();
 
-  const entries: PickerEntry[] = useMemo(() => {
-    const out: PickerEntry[] = [];
-    const autoAllowed = allowAuto && !chatOnly;
-    if (
-      autoAllowed &&
-      (normalizedQuery.length === 0 ||
-        textMatches('auto', normalizedQuery) ||
-        textMatches(autoHint ?? '', normalizedQuery))
-    ) {
-      out.push({ kind: 'auto', key: 'auto', section: 'auto', hint: autoHint });
-    }
-
-    const favoritesRows = rows.filter((row) => row.option.favorite);
-    for (const row of favoritesRows) {
-      if (rowMatches(row, normalizedQuery)) {
-        out.push({ kind: 'model', key: `favorites:${row.key}`, section: 'favorites', row });
-      }
-    }
-
-    for (const group of groups) {
-      const groupRows = rows.filter(
-        (row) => row.option.record.connectionId === group.connection.id,
-      );
-      const section = group.connection.adapter === 'demo' ? 'demo' : group.connection.id;
-      for (const row of groupRows) {
-        if (rowMatches(row, normalizedQuery)) {
-          out.push({ kind: 'model', key: `group:${row.key}`, section, row });
-        }
-      }
-    }
-    return out;
-  }, [allowAuto, chatOnly, autoHint, groups, rows, normalizedQuery]);
-
-  const selectableIndices = useMemo(
-    () =>
-      entries
-        .map((entry, index) =>
-          entry.kind === 'auto' || entry.row.option.disabledReason === null ? index : -1,
-        )
-        .filter((index) => index >= 0),
-    [entries],
+  const filteredModelRows = useMemo(
+    () => screenRows.filter((row) => rowMatches(row, normalizedQuery)),
+    [screenRows, normalizedQuery],
   );
+
+  const selectableIndices = useMemo(() => {
+    if (screenKind === 'providers') {
+      return providerEntries.map((_, index) => index);
+    }
+    return filteredModelRows
+      .map((row, index) => (row.option.disabledReason === null ? index : -1))
+      .filter((index) => index >= 0);
+  }, [screenKind, providerEntries, filteredModelRows]);
+
+  const entryCount =
+    screenKind === 'providers' ? providerEntries.length : filteredModelRows.length;
+  const effectiveActiveIndex = activeIndex < entryCount ? activeIndex : 0;
 
   const pinnedRow =
     value.mode === 'pinned'
@@ -191,17 +200,23 @@ export function ModelPicker({
     value.mode === 'pinned'
       ? connections.find((connection) => connection.id === value.connectionId)
       : undefined;
+  const favoritesSelected =
+    value.mode === 'pinned' &&
+    favoriteRows.some(
+      (row) =>
+        row.option.record.connectionId === value.connectionId &&
+        row.option.record.modelId === value.modelId,
+    );
   const noOptions = rows.length === 0 && !(allowAuto && !chatOnly);
-
-  const effectiveActiveIndex = entries[activeIndex] ? activeIndex : 0;
 
   useEffect(() => {
     if (!open) {
       return;
     }
-    const timer = window.setTimeout(() => searchRef.current?.focus(), 0);
+    const target = screenKey === 'providers' ? listRef.current : searchRef.current;
+    const timer = window.setTimeout(() => target?.focus(), 0);
     return () => window.clearTimeout(timer);
-  }, [open]);
+  }, [open, screenKey]);
 
   useEffect(() => {
     if (!open) {
@@ -222,6 +237,7 @@ export function ModelPicker({
   }, [open]);
 
   function openPicker(): void {
+    setScreen({ kind: 'providers' });
     setQuery('');
     setActiveIndex(0);
     setOpen(true);
@@ -234,19 +250,33 @@ export function ModelPicker({
     }
   }
 
-  function chooseEntry(entry: PickerEntry): void {
+  function goToScreen(next: PickerScreen): void {
+    setScreen(next);
+    setQuery('');
+    setActiveIndex(0);
+  }
+
+  function activateProvider(entry: ProviderEntry): void {
     if (entry.kind === 'auto') {
       onChange({ mode: 'auto' });
       closePicker(true);
       return;
     }
-    if (entry.row.option.disabledReason !== null) {
+    if (entry.kind === 'favorites') {
+      goToScreen({ kind: 'favorites' });
+      return;
+    }
+    goToScreen({ kind: 'connection', connectionId: entry.connection.id });
+  }
+
+  function chooseModel(row: PickerRow): void {
+    if (row.option.disabledReason !== null) {
       return;
     }
     onChange({
       mode: 'pinned',
-      connectionId: entry.row.option.record.connectionId,
-      modelId: entry.row.option.record.modelId,
+      connectionId: row.option.record.connectionId,
+      modelId: row.option.record.modelId,
     });
     closePicker(true);
   }
@@ -279,15 +309,29 @@ export function ModelPicker({
       event.preventDefault();
       setActiveIndex(selectableIndices[selectableIndices.length - 1] ?? 0);
     } else if (event.key === 'Enter') {
+      if (event.target instanceof Element && event.target.closest('.model-picker__back')) {
+        return;
+      }
       event.preventDefault();
-      const entry = entries[effectiveActiveIndex];
-      if (entry) {
-        chooseEntry(entry);
+      if (screenKind === 'providers') {
+        const entry = providerEntries[effectiveActiveIndex];
+        if (entry) {
+          activateProvider(entry);
+        }
+      } else {
+        const row = filteredModelRows[effectiveActiveIndex];
+        if (row) {
+          chooseModel(row);
+        }
       }
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      closePicker(true);
+      if (screenKind === 'providers') {
+        closePicker(true);
+      } else {
+        goToScreen({ kind: 'providers' });
+      }
     }
   }
 
@@ -321,37 +365,27 @@ export function ModelPicker({
           ? pinnedConnection.baseUrl
           : undefined;
 
-  const renderedSections: ReactElement[] = [];
-  entries.forEach((entry, index) => {
-    const previous = index > 0 ? entries[index - 1] : undefined;
-    if (!previous || previous.section !== entry.section) {
-      const label = sectionLabel(entry, connectionNameById);
-      if (label) {
-        renderedSections.push(
-          <div className="model-picker__section" key={`section-${entry.section}-${index}`}>
-            {label}
-          </div>,
-        );
-      }
-    }
+  const renderedProviders: ReactElement[] = providerEntries.map((entry, index) => {
+    const active = effectiveActiveIndex === index;
     if (entry.kind === 'auto') {
-      renderedSections.push(
+      const selected = value.mode === 'auto';
+      return (
         <button
           key={entry.key}
           type="button"
           role="option"
-          aria-selected={value.mode === 'auto'}
+          aria-selected={selected}
           className={[
             'model-picker__option',
             'model-picker__option--auto',
-            value.mode === 'auto' ? 'model-picker__option--selected' : '',
-            effectiveActiveIndex === index ? 'model-picker__option--active' : '',
+            selected ? 'model-picker__option--selected' : '',
+            active ? 'model-picker__option--active' : '',
           ]
             .filter(Boolean)
             .join(' ')}
           tabIndex={-1}
           onMouseEnter={() => setActiveIndex(index)}
-          onClick={() => chooseEntry(entry)}
+          onClick={() => activateProvider(entry)}
         >
           <span className="model-picker__option-copy">
             <span className="model-picker__option-name">Auto</span>
@@ -359,22 +393,75 @@ export function ModelPicker({
               <span className="model-picker__option-sub">{entry.hint}</span>
             ) : null}
           </span>
-          {value.mode === 'auto' ? (
+          {selected ? (
             <Check size={16} aria-hidden="true" className="model-picker__check" />
           ) : null}
-        </button>,
+        </button>
       );
-      return;
     }
 
+    const connection = entry.kind === 'connection' ? entry.connection : null;
+    const selected = connection
+      ? value.mode === 'pinned' && value.connectionId === connection.id
+      : favoritesSelected;
+    return (
+      <button
+        key={entry.key}
+        type="button"
+        role="option"
+        aria-selected={selected}
+        className={[
+          'model-picker__option',
+          selected ? 'model-picker__option--selected' : '',
+          active ? 'model-picker__option--active' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        tabIndex={-1}
+        onMouseEnter={() => setActiveIndex(index)}
+        onClick={() => activateProvider(entry)}
+      >
+        <span className="model-picker__option-copy">
+          <span className="model-picker__option-name">
+            {connection ? (
+              <>
+                {connection.name}
+                {connection.adapter === 'demo' ? (
+                  <span className="adapter-badge adapter-badge--demo">Demo</span>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <Star size={15} aria-hidden="true" className="model-picker__row-icon" />
+                Favorites
+              </>
+            )}
+          </span>
+          <span className="model-picker__option-sub">
+            {connection
+              ? providerSubtitle(connection, entry.count, { chatOnly, kind })
+              : modelCountLabel(entry.count, { chatOnly, kind })}
+          </span>
+        </span>
+        <span className="model-picker__provider-end">
+          {selected ? (
+            <Check size={16} aria-hidden="true" className="model-picker__check" />
+          ) : null}
+          <ChevronRight size={16} aria-hidden="true" className="model-picker__row-chevron" />
+        </span>
+      </button>
+    );
+  });
+
+  const renderedModels: ReactElement[] = filteredModelRows.map((row, index) => {
     const selected =
       value.mode === 'pinned' &&
-      value.connectionId === entry.row.option.record.connectionId &&
-      value.modelId === entry.row.option.record.modelId;
-    const blocked = entry.row.option.disabledReason !== null;
-    renderedSections.push(
+      value.connectionId === row.option.record.connectionId &&
+      value.modelId === row.option.record.modelId;
+    const blocked = row.option.disabledReason !== null;
+    return (
       <div
-        key={entry.key}
+        key={row.key}
         className={[
           'model-picker__row',
           effectiveActiveIndex === index ? 'model-picker__row--active' : '',
@@ -401,21 +488,18 @@ export function ModelPicker({
           ]
             .filter(Boolean)
             .join(' ')}
-          onClick={() => chooseEntry(entry)}
+          onClick={() => chooseModel(row)}
         >
           <span className="model-picker__option-copy">
             <span className="model-picker__option-name">
-              {entry.row.option.record.descriptor.displayName}
-              {entry.row.connectionAdapter === 'demo' ? (
-                <span className="adapter-badge adapter-badge--demo">Demo</span>
-              ) : null}
+              {row.option.record.descriptor.displayName}
             </span>
             <span className="model-picker__option-sub mono">
-              {entry.row.option.record.modelId}
+              {row.option.record.modelId}
             </span>
             {blocked ? (
               <span className="model-picker__option-reason">
-                {entry.row.option.disabledReason}
+                {row.option.disabledReason}
               </span>
             ) : null}
           </span>
@@ -427,27 +511,37 @@ export function ModelPicker({
           type="button"
           className={[
             'model-picker__star',
-            entry.row.option.favorite ? 'model-picker__star--active' : '',
+            row.option.favorite ? 'model-picker__star--active' : '',
           ]
             .filter(Boolean)
             .join(' ')}
-          aria-label={entry.row.option.favorite ? 'Unpin favorite' : 'Pin favorite'}
-          aria-pressed={entry.row.option.favorite}
+          aria-label={row.option.favorite ? 'Unpin favorite' : 'Pin favorite'}
+          aria-pressed={row.option.favorite}
           tabIndex={-1}
           onClick={(event) => {
             event.stopPropagation();
-            void toggleFavorite(entry.row);
+            void toggleFavorite(row);
           }}
         >
           <Star
             size={15}
             aria-hidden="true"
-            fill={entry.row.option.favorite ? 'currentColor' : 'none'}
+            fill={row.option.favorite ? 'currentColor' : 'none'}
           />
         </button>
-      </div>,
+      </div>
     );
   });
+
+  const screenTitle =
+    screenKind === 'favorites' ? 'Favorites' : activeGroup?.connection.name ?? '';
+  const screenDemo = screenKind === 'connection' && activeGroup?.connection.adapter === 'demo';
+  const emptyModelMessage =
+    screenKind === 'favorites' && screenRows.length === 0
+      ? 'No favorite models.'
+      : normalizedQuery.length > 0
+        ? 'No models match your search.'
+        : 'No models available yet. Sync a connection first.';
 
   return (
     <div
@@ -486,36 +580,77 @@ export function ModelPicker({
           ref={popoverRef}
           onKeyDown={handleKeyDown}
         >
-          <div className="model-picker__search">
-            <Search size={16} aria-hidden="true" />
-            <input
-              ref={searchRef}
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search models…"
-              aria-label="Search models"
-              aria-controls={listboxId}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
-          <div
-            className="model-picker__list"
-            id={listboxId}
-            role="listbox"
-            aria-label={ariaLabel}
-          >
-            {entries.length === 0 ? (
-              <p className="model-picker__empty">
-                {rows.length === 0
-                  ? 'No models available yet. Sync a connection first.'
-                  : 'No models match your search.'}
-              </p>
-            ) : (
-              renderedSections
-            )}
-          </div>
+          {screenKind === 'providers' ? (
+            <div
+              className="model-picker__list"
+              id={listboxId}
+              role="listbox"
+              aria-label={ariaLabel}
+              tabIndex={-1}
+              ref={listRef}
+            >
+              {providerEntries.length === 0 ? (
+                <p className="model-picker__empty">
+                  No models available yet. Sync a connection first.
+                </p>
+              ) : (
+                renderedProviders
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="model-picker__header">
+                <button
+                  type="button"
+                  className="model-picker__back"
+                  aria-label="Back to providers"
+                  onClick={() => goToScreen({ kind: 'providers' })}
+                >
+                  <ChevronLeft size={16} aria-hidden="true" />
+                  Providers
+                </button>
+                <span className="model-picker__title">
+                  {screenTitle}
+                  {screenDemo ? (
+                    <span className="adapter-badge adapter-badge--demo">Demo</span>
+                  ) : null}
+                </span>
+                <span className="model-picker__subtitle">
+                  {modelCountLabel(screenRows.length, { chatOnly, kind })}
+                </span>
+              </div>
+              <div className="model-picker__search">
+                <Search size={16} aria-hidden="true" />
+                <input
+                  ref={searchRef}
+                  type="search"
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setActiveIndex(0);
+                  }}
+                  placeholder="Search models…"
+                  aria-label="Search models"
+                  aria-controls={listboxId}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </div>
+              <div
+                className="model-picker__list"
+                id={listboxId}
+                role="listbox"
+                aria-label={ariaLabel}
+                tabIndex={-1}
+              >
+                {filteredModelRows.length === 0 ? (
+                  <p className="model-picker__empty">{emptyModelMessage}</p>
+                ) : (
+                  renderedModels
+                )}
+              </div>
+            </>
+          )}
         </div>
       ) : null}
     </div>

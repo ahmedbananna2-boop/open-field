@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import type {
   GenerationIntent,
+  GenerationKind,
   GenerationView,
   InputRole,
   ModelDescriptor,
@@ -182,13 +183,21 @@ function PromptCard({
 
 interface ModelSectionProps {
   state: ComposerState;
+  kind: GenerationKind;
   targetResult: ReturnType<typeof resolveComposerTarget>;
   connections: ReturnType<typeof useStudio.getState>['connections'];
   modelsByConnection: ReturnType<typeof useStudio.getState>['modelsByConnection'];
   onTargetChange: (target: Target) => void;
 }
 
-function ModelSection({ state, targetResult, connections, modelsByConnection, onTargetChange }: ModelSectionProps) {
+function ModelSection({
+  state,
+  kind,
+  targetResult,
+  connections,
+  modelsByConnection,
+  onTargetChange,
+}: ModelSectionProps) {
   const targetLabel = useMemo(() => {
     if (state.target.mode === 'auto') {
       if (targetResult.ok && targetResult.candidate) {
@@ -220,6 +229,7 @@ function ModelSection({ state, targetResult, connections, modelsByConnection, on
         connections={connections}
         modelsByConnection={modelsByConnection}
         allowAuto
+        kind={kind}
         autoHint={targetLabel}
         ariaLabel="Choose a model"
       />
@@ -381,6 +391,7 @@ export function GenerationComposer({
         />
         <ModelSection
           state={state}
+          kind={kind}
           targetResult={targetResult}
           connections={connections}
           modelsByConnection={modelsByConnection}
