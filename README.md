@@ -18,18 +18,19 @@ Higgsfield's studio is genuinely good at directed image and video generation, bu
 
 Open Field is **not affiliated with, endorsed by, or sponsored by** Higgsfield AI. It contains none of Higgsfield's logos, artwork, or copy.
 
-## What's in 0.1.0
+## What's in 0.1.1
 
 This is the Phase 1 release. Everything listed here works today; later-phase features are not included.
 
 - **Image** — text-to-image generation and reference-based edits, 24 built-in Looks, count/aspect controls where supported, and Prompt Enhance (deterministic in Demo, or routed through your chosen chat model with an editable result).
-- **Video** — short video generation through **OpenRouter or Demo** (see [Supported backends](#supported-backends)), with camera moves (16 built-in), first/last-frame inputs, and reference images. Local video generation is not in 0.1.0.
+- **Video** — short video generation through **OpenRouter or Demo** (see [Supported backends](#supported-backends)), with camera moves (16 built-in), first/last-frame inputs, and reference images. Local video generation is not in 0.1.1.
 - **Capability-aware compiler** — validates intent against the chosen model, composes the final prompt and native parameters, and shows a redacted request preview with **native** vs. **prompt-guided** labels.
 - **Connections** — templates for local servers, OpenRouter, OpenAI-compatible gateways, and Demo; test, sync, and per-model capability overrides that survive re-sync.
 - **Persistent jobs** — durable queue with concurrency limits, cancel, retry, and resume-polling after a server restart.
 - **Library** — uploads, folders, favorites, tags, search, filters, range playback, and reuse/regenerate actions for images and videos.
 - **Activity and costs** — completed and failed generations, retries, and a usage strip that separates estimated from actual cost and labels local, Demo, and unpriced usage.
 - **Settings and auto-routing** — local-first auto-routing preferences, workspace defaults, and pinned favorite models.
+- **Provider-first model picker** — pick a provider first (Auto, Favorites, or any enabled provider with a matching model), then choose from that provider's own kind-filtered, searchable model list.
 - **Onboarding, What's New, and About** — first-run templates with one-click Demo mode, in-app release notes, and version/data facts.
 - **Installable PWA** — manifest, icons, installable shell, offline fallback page, and a user-approved update prompt; the service worker never caches `/api`, SSE, or media.
 
@@ -49,7 +50,7 @@ All screenshots are real captures of the running app in Demo mode, at 1440×900 
 
 ## Supported backends
 
-| Backend | Base URL | Used for in 0.1.0 | Notes |
+| Backend | Base URL | Used for in 0.1.1 | Notes |
 | --- | --- | --- | --- |
 | **Demo** | none (bundled) | Image, video, chat (Prompt Enhance) | Bundled CC0/generated sample media, no network, $0; outputs are illustrative. |
 | **LM Studio** | `http://localhost:1234/v1` | Chat + the image endpoints it exposes | Local; capabilities are inferred and editable per model. |
@@ -59,9 +60,9 @@ All screenshots are real captures of the running app in Demo mode, at 1440×900 
 | **OpenRouter** | `https://openrouter.ai/api/v1` | Chat, image generate/edit, and video generate with discovery and pricing | API key required. |
 | **OpenAI or any OpenAI-compatible gateway** | your endpoint (`.../v1`) | Chat + images | API key optional (required only if your gateway enforces one). |
 
-- **Video requires OpenRouter or Demo in 0.1.0.** Local video generation is not included yet.
+- **Video requires OpenRouter or Demo in 0.1.1.** Local video generation is not included yet.
 - Capabilities for generic local servers are **inferred** from model IDs and endpoints until you override them on the connection's model rows.
-- Audio, Canvas, Characters, Lip Sync, and Recipes are not part of 0.1.0; they are planned for Phase 2 (see [Roadmap](#roadmap)).
+- Audio, Canvas, Characters, Lip Sync, and Recipes are not part of 0.1.1; they are planned for Phase 2 (see [Roadmap](#roadmap)).
 
 ## Quick start
 
@@ -181,7 +182,7 @@ Data layout:
 - Without `ffmpeg` (optional), image dimensions for video/audio files are not probed.
 - Actual cost is shown only when the provider reports usage; otherwise costs are estimated or marked unpriced.
 - Demo media is illustrative sample media and does not reflect prompt details.
-- Local video generation and speech/audio workspaces are not part of 0.1.0; they arrive in later phases.
+- Local video generation and speech/audio workspaces are not part of 0.1.1; they arrive in later phases.
 
 ## Development and tests
 

@@ -4,6 +4,24 @@ All notable changes to Open Field are documented in this file.
 
 ## Unreleased
 
+## 0.1.1 — 2026-12-27
+
+### Added
+
+- **Provider-first model picker** — choosing a model now opens your providers
+  first (Auto, Favorites when you have any, then each enabled provider with its
+  host and model count), then that provider's own kind-filtered model list with
+  search, favorites, and a Back control. Arrow keys, Home/End, Enter/Space, and
+  Escape work across both screens.
+
+### Fixed
+
+- Image, Video, and Settings default pickers only list providers and models
+  that match the workspace kind (image, video, or chat for Prompt Enhance).
+- Uploads from the Android WebView no longer fail: picked files are read into
+  memory before sending, with a clear `file_unreadable` error when a file
+  cannot be read.
+
 ## 0.1.0 — 2026-12-26
 
 First public release: Phase 1 — Foundation & Core Generation.
