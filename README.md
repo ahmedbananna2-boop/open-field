@@ -2,11 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js ≥ 24](https://img.shields.io/badge/node.js-%E2%89%A5%2024-3c873a.svg)](https://nodejs.org)
-[![CI: GitHub Actions](https://img.shields.io/badge/CI-GitHub%20Actions-2088ff.svg)](.github/workflows/ci.yml)
-
-<!-- After publishing, swap the static CI badge for the live badge of your repository:
-[![CI](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/ci.yml)
--->
+[![CI](https://github.com/ahmedbananna2-boop/open-field/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmedbananna2-boop/open-field/actions)
 
 ![Open Field home screen with recent results, quick actions, and the studio sidebar](docs/screenshots/home-desktop.png)
 
