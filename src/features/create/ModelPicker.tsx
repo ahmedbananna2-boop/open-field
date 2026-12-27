@@ -46,7 +46,6 @@ interface PickerRow {
   key: string;
   option: ModelOption;
   connectionName: string;
-  connectionAdapter: Connection['adapter'];
 }
 
 type PickerScreen =
@@ -125,7 +124,6 @@ export function ModelPicker({
           key: `${option.record.connectionId}::${option.record.modelId}`,
           option,
           connectionName: group.connection.name,
-          connectionAdapter: group.connection.adapter,
         })),
       ),
     [groups],
@@ -142,6 +140,16 @@ export function ModelPicker({
   const screenConnectionId =
     screenKind === 'connection' && screen.kind === 'connection' ? screen.connectionId : null;
   const screenKey = screenConnectionId ? `connection:${screenConnectionId}` : screenKind;
+  const lastScreenKeyRef = useRef(screenKey);
+
+  useEffect(() => {
+    if (lastScreenKeyRef.current === screenKey) {
+      return;
+    }
+    lastScreenKeyRef.current = screenKey;
+    setQuery('');
+    setActiveIndex(0);
+  }, [screenKey]);
 
   const providerEntries = useMemo(() => {
     const out: ProviderEntry[] = [];
@@ -190,7 +198,11 @@ export function ModelPicker({
 
   const entryCount =
     screenKind === 'providers' ? providerEntries.length : filteredModelRows.length;
-  const effectiveActiveIndex = activeIndex < entryCount ? activeIndex : 0;
+  const clampedActiveIndex = activeIndex < entryCount ? activeIndex : 0;
+  const effectiveActiveIndex =
+    screenKind === 'providers' || selectableIndices.includes(clampedActiveIndex)
+      ? clampedActiveIndex
+      : (selectableIndices[0] ?? clampedActiveIndex);
 
   const pinnedRow =
     value.mode === 'pinned'
