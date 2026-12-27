@@ -1692,6 +1692,48 @@ a.recent-card:hover {
   font-size: 13px;
 }
 
+.update-banner {
+  position: fixed;
+  top: calc(16px + var(--safe-top));
+  left: 50%;
+  z-index: 165;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px 10px 18px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-pill);
+  background: rgba(26, 31, 25, 0.98);
+  color: var(--paper);
+  box-shadow: var(--shadow-lifted);
+  transform: translateX(-50%);
+  animation: toast-in var(--motion-base);
+}
+
+.update-banner p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.update-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+@media (max-width: 560px) {
+  .update-banner {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 12px 14px;
+    border-radius: var(--radius-lg);
+  }
+}
+
 /* --------------------------------------------------------------------------
    Toaster
    -------------------------------------------------------------------------- */

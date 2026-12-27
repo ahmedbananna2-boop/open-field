@@ -29,7 +29,18 @@ function chunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([len, typeBuf, data, crcBuf]);
 }
 
-export function encodePng(width: number, height: number): Buffer {
+/**
+ * Encode an RGBA buffer as a PNG. When `pixels` is omitted, the image is
+ * filled with the Open Field dark ground (#0B0E0B).
+ */
+export function encodePng(width: number, height: number, pixels?: Uint8Array): Buffer {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
+    throw new Error(`Invalid PNG dimensions: ${width}x${height}`);
+  }
+  if (pixels && pixels.length !== width * height * 4) {
+    throw new Error(`Expected ${width * height * 4} RGBA bytes, got ${pixels.length}`);
+  }
+
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
@@ -45,12 +56,16 @@ export function encodePng(width: number, height: number): Buffer {
   for (let y = 0; y < height; y += 1) {
     const rowStart = y * (rowSize + 1);
     raw[rowStart] = 0;
-    for (let x = 0; x < width; x += 1) {
-      const offset = rowStart + 1 + x * 4;
-      raw[offset] = 0x0b;
-      raw[offset + 1] = 0x0e;
-      raw[offset + 2] = 0x1b;
-      raw[offset + 3] = 0xff;
+    if (pixels) {
+      raw.set(pixels.subarray(y * rowSize, (y + 1) * rowSize), rowStart + 1);
+    } else {
+      for (let x = 0; x < width; x += 1) {
+        const offset = rowStart + 1 + x * 4;
+        raw[offset] = 0x0b;
+        raw[offset + 1] = 0x0e;
+        raw[offset + 2] = 0x1b;
+        raw[offset + 3] = 0xff;
+      }
     }
   }
 

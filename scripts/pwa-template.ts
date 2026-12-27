@@ -2,7 +2,8 @@ export function generateServiceWorker(precache: string[], version: string): stri
   const source = `
 const VERSION = __VERSION__;
 const PRECACHE = __PRECACHE__;
-const CACHE = 'open-field-shell-' + VERSION;
+const CACHE_PREFIX = 'open-field-shell-';
+const CACHE = CACHE_PREFIX + VERSION;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -13,7 +14,11 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((names) => Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n))))
+      .then((names) => Promise.all(
+        names
+          .filter((n) => n.startsWith(CACHE_PREFIX) && n !== CACHE)
+          .map((n) => caches.delete(n))
+      ))
       .then(() => self.clients.claim())
   );
 });
@@ -43,5 +48,7 @@ self.addEventListener('fetch', (event) => {
   );
 });
 `;
-  return source.replace('__VERSION__', JSON.stringify(version)).replace('__PRECACHE__', JSON.stringify(precache));
+  return source
+    .replace('__VERSION__', () => JSON.stringify(version))
+    .replace('__PRECACHE__', () => JSON.stringify(precache));
 }
