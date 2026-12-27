@@ -393,7 +393,7 @@ test('sync failure leaves existing models and lastSyncAt unchanged', async () =>
 test('meta, changelog, and settings routes respond with the expected shapes', async () => {
   const meta = await api('GET', '/api/meta');
   assert.strictEqual(meta.status, 200);
-  assert.strictEqual(meta.json.version, '0.1.0');
+  assert.strictEqual(meta.json.version, '0.1.1');
   assert.strictEqual(typeof meta.json.node, 'string');
   assert.ok(meta.json.node.length > 0);
   assert.strictEqual(meta.json.platform, process.platform);
@@ -409,7 +409,7 @@ test('meta, changelog, and settings routes respond with the expected shapes', as
   assert.ok(Array.isArray(changelog.json.releases));
   assert.ok(changelog.json.releases.length >= 1);
   const release = changelog.json.releases[0];
-  assert.strictEqual(release.version, '0.1.0');
+  assert.strictEqual(release.version, '0.1.1');
   assert.match(release.date, /^\d{4}-\d{2}-\d{2}$/);
   assert.strictEqual(typeof release.title, 'string');
   assert.ok(release.title.length > 0);

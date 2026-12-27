@@ -177,7 +177,7 @@ test('loopback app: health works without auth and sends no CORS headers', async 
   assert.match(res.headers.get('content-type') ?? '', /^application\/json/);
   assert.equal(res.headers.get('access-control-allow-origin'), null);
   assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
-  assert.deepEqual(await res.json(), { ok: true, version: '0.1.0', demo: false });
+  assert.deepEqual(await res.json(), { ok: true, version: '0.1.1', demo: false });
 });
 
 test('loopback app: rejects non-loopback Host headers and allows loopback spellings', async () => {
@@ -194,7 +194,7 @@ test('loopback app: rejects non-loopback Host headers and allows loopback spelli
 
   const localhost = await rawRequest(port, '/api/health', { headers: { Host: 'localhost:4780' } });
   assert.equal(localhost.status, 200);
-  assert.deepEqual(JSON.parse(localhost.body), { ok: true, version: '0.1.0', demo: false });
+  assert.deepEqual(JSON.parse(localhost.body), { ok: true, version: '0.1.1', demo: false });
 
   const ipv6 = await rawRequest(port, '/api/health', { headers: { Host: '[::1]:4780' } });
   assert.equal(ipv6.status, 200);
@@ -247,7 +247,7 @@ test('non-loopback app: requires the bearer token and accepts the configured one
 
   const ok = await rawRequest(port, '/api/health', { headers: { Host: '0.0.0.0:4780', Authorization: `Bearer ${token}` } });
   assert.equal(ok.status, 200);
-  assert.deepEqual(JSON.parse(ok.body), { ok: true, version: '0.1.0', demo: false });
+  assert.deepEqual(JSON.parse(ok.body), { ok: true, version: '0.1.1', demo: false });
 
   const lowerScheme = await rawRequest(port, '/api/health', { headers: { Host: '0.0.0.0:4780', Authorization: `bearer ${token}` } });
   assert.equal(lowerScheme.status, 200);

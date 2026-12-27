@@ -36,7 +36,7 @@ test('defaults: loopback host, port 4780, env data dir, no auth', () => {
   assert.equal(config.authRequired, false);
   assert.equal(config.token, null);
   assert.equal(config.tokenGenerated, false);
-  assert.equal(config.version, '0.1.0');
+  assert.equal(config.version, '0.1.1');
   assert.equal(config.maxUploadBytes, 200 * 1024 * 1024);
   assert.equal(config.maxMediaBytes, 200 * 1024 * 1024);
   assert.equal(path.isAbsolute(config.staticDir), true);

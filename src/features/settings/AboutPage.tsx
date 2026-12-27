@@ -75,7 +75,7 @@ export default function AboutPage() {
           <dl className="meta-list">
             <div>
               <dt>Version</dt>
-              <dd className="mono">{meta ? meta.version : '0.1.0'}</dd>
+              <dd className="mono">{meta ? meta.version : '0.1.1'}</dd>
             </div>
             <div>
               <dt>License</dt>

@@ -8,6 +8,16 @@ export interface ChangelogRelease {
 /** Shipped releases shown in Settings → About → What's New. */
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
+    version: '0.1.1',
+    date: '2026-12-27',
+    title: 'Open Field 0.1.1',
+    items: [
+      "Provider-first model picker: choose Auto, Favorites, or an enabled provider first, then pick from that provider's own searchable model list.",
+      'Image, Video, and Settings model pickers only show providers and models that match the workspace kind.',
+      'Fixed image uploads from the Android app: picked files are read before uploading, with a clear error if a file cannot be read.',
+    ],
+  },
+  {
     version: '0.1.0',
     date: '2026-12-26',
     title: 'Open Field 0.1.0 — Phase 1',
