@@ -1,0 +1,12 @@
+services:
+  open-field:
+    build: .
+    ports:
+      - "127.0.0.1:4780:4780"
+    environment:
+      OPENFIELD_TOKEN: ${OPENFIELD_TOKEN:-}
+    volumes:
+      - open-field-data:/data
+
+volumes:
+  open-field-data:

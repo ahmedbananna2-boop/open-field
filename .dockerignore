@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+.superpowers
+data
+.open-field
+*.db*
+.env*
+docs/screenshots
