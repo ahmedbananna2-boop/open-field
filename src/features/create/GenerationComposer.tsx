@@ -26,6 +26,7 @@ import {
 import { BUILT_IN_CAMERA_MOVES } from '../../../shared/presets.ts';
 import { ModelPicker } from './ModelPicker.tsx';
 import { InputPicker } from './InputPicker.tsx';
+import { CharacterPicker } from './CharacterPicker.tsx';
 import { SettingsPanel } from './SettingsPanel.tsx';
 import { PromptEnhance } from './PromptEnhance.tsx';
 import { CompilePreview } from './CompilePreview.tsx';
@@ -406,6 +407,7 @@ export function GenerationComposer({
             toast={toast}
           />
         ) : null}
+        <CharacterPicker kind={kind} state={state} onStateChange={setState} />
         <section className="panel" aria-labelledby="composer-controls-heading">
           <div className="section-heading">
             <div>

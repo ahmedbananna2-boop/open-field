@@ -5265,3 +5265,58 @@ a.recent-card:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.characters__picker-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.characters__picker-missing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.characters__picker-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.characters__picker-thumb {
+  width: 64px;
+  flex: none;
+}
+
+.characters__picker-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.characters__picker-description {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.characters__picker-meta {
+  margin: 0;
+  color: var(--sage);
+  font-size: 12px;
+}
+
+.characters__picker-note {
+  margin: 0;
+  color: var(--paper-soft);
+  font-size: 11.5px;
+  line-height: 1.4;
+}

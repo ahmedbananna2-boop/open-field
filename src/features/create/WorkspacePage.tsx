@@ -31,7 +31,10 @@ export function WorkspacePage({ kind, direction }: WorkspacePageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [handoffInput, setHandoffInput] = useState<HandoffInput | null>(null);
   const [handoffState, setHandoffState] = useState<ComposerState | null>(null);
-  const [pendingGeneration, setPendingGeneration] = useState<GenerationView | null>(null);
+  const [pendingGeneration, setPendingGeneration] = useState<{
+    generation: GenerationView;
+    characterIds: string[] | null;
+  } | null>(null);
   const consumedRef = useRef(false);
 
   // Deep links into a workspace (Regenerate, Use as input) need model
@@ -75,7 +78,17 @@ export function WorkspacePage({ kind, direction }: WorkspacePageProps) {
           const response = await api<{ generation: GenerationView }>(
             `/api/generations/${encodeURIComponent(fromGeneration)}`,
           );
-          setPendingGeneration(response.generation);
+          const characterId = response.generation.intent.characterId;
+          let characterIds: string[] | null = null;
+          if (typeof characterId === 'string' && characterId.length > 0) {
+            try {
+              const list = await api<{ characters: Array<{ id: string }> }>('/api/characters');
+              characterIds = list.characters.map((character) => character.id);
+            } catch {
+              characterIds = [];
+            }
+          }
+          setPendingGeneration({ generation: response.generation, characterIds });
         } catch {
           toast('That generation could not be loaded.', 'danger');
         } finally {
@@ -90,7 +103,7 @@ export function WorkspacePage({ kind, direction }: WorkspacePageProps) {
     if (!pendingGeneration) {
       return;
     }
-    const generation = pendingGeneration;
+    const { generation, characterIds } = pendingGeneration;
     if (generation.kind !== kind) {
       toast('That generation is not an ' + kind + '.', 'danger');
       setPendingGeneration(null);
@@ -116,6 +129,7 @@ export function WorkspacePage({ kind, direction }: WorkspacePageProps) {
       kind,
       settings ?? DEFAULT_SETTINGS,
       record.descriptor,
+      characterIds,
     );
     if (hydrated) {
       setHandoffState(hydrated);

@@ -90,6 +90,17 @@ function ReportView({ report }: { report: CompileReport }) {
         <h3 className="setting-label">Final prompt</h3>
         <p className="compile-preview__final">{report.finalPrompt}</p>
       </section>
+      {report.character ? (
+        <section>
+          <h3 className="setting-label">Character</h3>
+          <p>
+            {report.character.name}:{' '}
+            {report.character.mode === 'references'
+              ? `references (${report.character.referenceCount})`
+              : 'description only'}
+          </p>
+        </section>
+      ) : null}
       <section>
         <h3 className="setting-label">Prompt-guided</h3>
         <ul className="compile-preview__list">
