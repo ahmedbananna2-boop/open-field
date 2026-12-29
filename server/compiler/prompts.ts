@@ -7,9 +7,18 @@ import {
 } from '../../shared/presets.ts';
 import type { GenerationIntent, PromptGuided } from '../../shared/types.ts';
 
+export interface ComposeCharacterPrompt {
+  name: string;
+  description: string;
+  mode: 'references' | 'prompt';
+  reason?: string | null;
+}
+
 export interface ComposePromptOptions {
   /** Model display name used in prompt-guided warnings. */
   displayName?: string;
+  /** Selected character applied as a labeled sentence after the base prompt. */
+  character?: ComposeCharacterPrompt;
   /** True when the model accepts a native negative-prompt field. */
   nativeNegativePrompt?: boolean;
   /** Optional preset maps (defaults to the built-in looks and camera moves). */
@@ -61,9 +70,10 @@ function controlPhrase(value: unknown, field: string): string | null {
  * Compose the final prompt and prompt-guided warning list for a normalized
  * generation intent, before model capability mapping.
  *
- * Order is fixed: base prompt, style look, camera moves (video only), lens,
- * lighting, color palette, film stock, then the guided negative-prompt Avoid
- * clause. Every clause is separated by exactly one space.
+ * Order is fixed: base prompt, character (when selected), style look, camera
+ * moves (video only), lens, lighting, color palette, film stock, then the
+ * guided negative-prompt Avoid clause. Every clause is separated by exactly
+ * one space.
  */
 export function composePrompt(
   intent: GenerationIntent,
@@ -84,6 +94,23 @@ export function composePrompt(
   const promptGuided: PromptGuided[] = [];
   const warnings: string[] = [];
   let lookName: string | null = null;
+
+  const character = options.character;
+  if (character !== undefined) {
+    const sentence = ensureSentence(character.description);
+    if (character.mode === 'references') {
+      parts.push(`The subject matches the reference images of ${character.name}: ${sentence}`);
+    } else {
+      parts.push(`Keep the subject consistent with the character ${character.name}: ${sentence}`);
+      promptGuided.push('character');
+      const reason = typeof character.reason === 'string' ? character.reason.trim() : '';
+      if (reason.length > 0) {
+        warnings.push(
+          `Character "${character.name}" is applied through prompt guidance for ${displayName}: ${ensureSentence(reason)}`,
+        );
+      }
+    }
+  }
 
   const controls = intent.controls ?? {};
 

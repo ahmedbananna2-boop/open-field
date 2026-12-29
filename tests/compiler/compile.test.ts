@@ -888,3 +888,244 @@ test('composePrompt returns the composed fields, warnings, and guided order', ()
     lookName: null,
   });
 });
+
+test('character references mode adds the clause before Style and reports the injected inputs', () => {
+  const STYLE = 'Style: Low-key film noir lighting with deep shadows, haze, and mystery.';
+  const baseIntent: GenerationIntent = {
+    kind: 'image',
+    prompt: 'A portrait',
+    characterId: 'char_mira',
+    controls: { lookId: 'film-noir' },
+    output: { n: 1 },
+    target: { mode: 'auto' },
+  };
+  const target: CompileReport['target'] = {
+    mode: 'auto',
+    connectionId: 'con_snap',
+    connectionName: 'Snapshot',
+    adapter: 'openai',
+    modelId: 'bytedance/seedream-4.5',
+    displayName: 'Seedream 4.5',
+  };
+  const referencesCharacter = {
+    id: 'char_mira',
+    name: 'Mira',
+    description: '29, tall, dark hair!',
+    mode: 'references' as const,
+    referenceCount: 1,
+    totalReferences: 2,
+    capacity: 2,
+    promptReason: null,
+  };
+
+  const references = compileGeneration({
+    intent: baseIntent,
+    descriptor: seedreamDescriptor(),
+    target,
+    inputs: [{ assetId: 'a', role: 'reference', kind: 'image' }],
+    character: referencesCharacter,
+    characterInputs: [{ assetId: 'a', role: 'reference', kind: 'image' }],
+    requestPreview: stubPreview().requestPreview,
+    local: false,
+    nowIso: NOW,
+  });
+  assert.equal(
+    references.report.finalPrompt,
+    `A portrait The subject matches the reference images of Mira: 29, tall, dark hair. ${STYLE}`,
+  );
+  assert.deepEqual(references.report.promptGuided, ['look']);
+  assert.deepEqual(references.report.character, {
+    id: 'char_mira',
+    name: 'Mira',
+    mode: 'references',
+    referenceCount: 1,
+  });
+  assert.deepEqual(references.report.inputs, [{ assetId: 'a', role: 'reference', kind: 'image' }]);
+  assert.deepEqual(references.normalized, {
+    kind: 'image',
+    prompt: 'A portrait',
+    characterId: 'char_mira',
+    controls: { lookId: 'film-noir' },
+    output: { n: 1 },
+    target: { mode: 'auto' },
+  });
+  assert.equal(references.normalized.inputs, undefined);
+  assert.equal(
+    references.report.warnings[0],
+    'Character "Mira" has 2 reference image(s); Seedream 4.5 accepts 2 with the current inputs — using 1 of them.',
+  );
+
+  // Caller input first, then character inputs, no cap warning when all references fit.
+  const both = compileGeneration({
+    intent: { ...baseIntent, inputs: [{ assetId: 'caller', role: 'reference' }] },
+    descriptor: seedreamDescriptor(),
+    target,
+    inputs: [
+      { assetId: 'caller', role: 'reference', kind: 'image' },
+      { assetId: 'a', role: 'reference', kind: 'image' },
+    ],
+    character: { ...referencesCharacter, referenceCount: 2, totalReferences: 2 },
+    characterInputs: [{ assetId: 'a', role: 'reference', kind: 'image' }],
+    requestPreview: stubPreview().requestPreview,
+    local: false,
+    nowIso: NOW,
+  });
+  assert.deepEqual(
+    both.report.inputs.map((i) => i.assetId),
+    ['caller', 'a'],
+  );
+  assert.equal(both.report.warnings.some((w) => w.startsWith('Character "Mira" has')), false);
+  assert.equal(
+    both.report.finalPrompt,
+    `A portrait The subject matches the reference images of Mira: 29, tall, dark hair. ${STYLE}`,
+  );
+});
+
+test('character prompt mode adds promptGuided first, warns with the reason, and keeps report referenceCount zero', () => {
+  const STYLE = 'Style: Low-key film noir lighting with deep shadows, haze, and mystery.';
+  const baseIntent: GenerationIntent = {
+    kind: 'image',
+    prompt: 'A portrait',
+    characterId: 'char_mira',
+    controls: { lookId: 'film-noir' },
+    output: { n: 1 },
+    target: { mode: 'auto' },
+  };
+  const target: CompileReport['target'] = {
+    mode: 'auto',
+    connectionId: 'con_snap',
+    connectionName: 'Snapshot',
+    adapter: 'openai',
+    modelId: 'bytedance/seedream-4.5',
+    displayName: 'Seedream 4.5',
+  };
+  const stub = stubPreview();
+  const prompt = compileGeneration({
+    intent: baseIntent,
+    descriptor: seedreamDescriptor(),
+    target,
+    inputs: [],
+    character: {
+      id: 'char_mira',
+      name: 'Mira',
+      description: '29, tall, dark hair!',
+      mode: 'prompt',
+      referenceCount: 0,
+      totalReferences: 0,
+      capacity: 4,
+      promptReason: 'the model does not support reference image inputs',
+    },
+    characterInputs: [],
+    requestPreview: stub.requestPreview,
+    local: false,
+    nowIso: NOW,
+  });
+  assert.equal(
+    prompt.report.finalPrompt,
+    `A portrait Keep the subject consistent with the character Mira: 29, tall, dark hair. ${STYLE}`,
+  );
+  assert.deepEqual(prompt.report.promptGuided, ['character', 'look']);
+  assert.deepEqual(prompt.report.character, {
+    id: 'char_mira',
+    name: 'Mira',
+    mode: 'prompt',
+    referenceCount: 0,
+  });
+  assert.equal(
+    prompt.report.warnings[0],
+    'Character "Mira" is applied through prompt guidance for Seedream 4.5: the model does not support reference image inputs.',
+  );
+  assert.equal(
+    prompt.report.warnings[1],
+    'Style "Film Noir" is applied through prompt guidance for Seedream 4.5.',
+  );
+  assert.deepEqual(stub.captured().metas, []);
+});
+
+test('compileGeneration without a character keeps the legacy report shape', () => {
+  const plain = compileGeneration({
+    intent: { kind: 'image', prompt: 'A portrait', output: { n: 1 }, target: { mode: 'auto' } },
+    descriptor: seedreamDescriptor(),
+    target: {
+      mode: 'auto',
+      connectionId: 'con_snap',
+      connectionName: 'Snapshot',
+      adapter: 'openai',
+      modelId: 'bytedance/seedream-4.5',
+      displayName: 'Seedream 4.5',
+    },
+    inputs: [],
+    requestPreview: stubPreview().requestPreview,
+    local: false,
+    nowIso: NOW,
+  });
+  assert.equal('character' in plain.report, false);
+  assert.equal('characterId' in plain.normalized, false);
+});
+
+test('character inputs are validated as effective intent inputs, not trusted', () => {
+  const target: CompileReport['target'] = {
+    mode: 'auto',
+    connectionId: 'con_snap',
+    connectionName: 'Snapshot',
+    adapter: 'openai',
+    modelId: 'bytedance/seedream-4.5',
+    displayName: 'Seedream 4.5',
+  };
+  const character = {
+    id: 'char_mira',
+    name: 'Mira',
+    description: '29, tall, dark hair!',
+    mode: 'references' as const,
+    referenceCount: 2,
+    totalReferences: 2,
+    capacity: 2,
+    promptReason: null,
+  };
+  const run = (
+    callerInputs: Array<{ assetId: string; role: 'reference' }>,
+    characterInputs: Array<{ assetId: string; role: 'reference'; kind: 'image' }>,
+  ) =>
+    compileGeneration({
+      intent: {
+        kind: 'image',
+        prompt: 'A portrait',
+        ...(callerInputs.length > 0 ? { inputs: callerInputs } : {}),
+        output: { n: 1 },
+        target: { mode: 'auto' },
+      },
+      descriptor: seedreamDescriptor(),
+      target,
+      inputs: [...callerInputs, ...characterInputs].map((entry) => ({
+        ...entry,
+        kind: 'image' as const,
+      })),
+      character,
+      characterInputs,
+      requestPreview: stubPreview().requestPreview,
+      local: false,
+      nowIso: NOW,
+    });
+
+  // Duplicate assetId across caller and character inputs.
+  const duplicate = compileError(() =>
+    run([{ assetId: 'a', role: 'reference' }], [{ assetId: 'a', role: 'reference', kind: 'image' }]),
+  );
+  assert.equal(duplicate.status, 400);
+  assert.equal(duplicate.code, 'invalid_request');
+
+  // Exceeding the model's reference max.
+  const overMax = compileError(() =>
+    run(
+      [
+        { assetId: 'a', role: 'reference' },
+        { assetId: 'b', role: 'reference' },
+        { assetId: 'c', role: 'reference' },
+        { assetId: 'd', role: 'reference' },
+      ],
+      [{ assetId: 'e', role: 'reference', kind: 'image' }],
+    ),
+  );
+  assert.equal(overMax.status, 422);
+  assert.equal(overMax.code, 'unsupported_value');
+});

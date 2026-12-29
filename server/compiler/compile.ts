@@ -20,11 +20,24 @@ export interface CompileInputEntry {
   ext?: string;
 }
 
+export interface CompileCharacterContext {
+  id: string;
+  name: string;
+  description: string;
+  mode: 'references' | 'prompt';
+  referenceCount: number;
+  totalReferences: number;
+  capacity: number;
+  promptReason: string | null;
+}
+
 export interface CompileGenerationInput {
   intent: GenerationIntent;
   descriptor: ModelDescriptor;
   target: CompileReport['target'];
   inputs: CompileInputEntry[];
+  character?: CompileCharacterContext | null;
+  characterInputs?: CompileInputEntry[];
   requestPreview: (
     partial: Omit<CompileReport, 'request'>,
     metas: InputMeta[],
@@ -85,7 +98,35 @@ export function compileGeneration(input: CompileGenerationInput): {
       error.details,
     );
   }
-  const normalized = validation.normalized;
+  const baseNormalized = validation.normalized;
+  const character = input.character ?? null;
+
+  let normalized = baseNormalized;
+  if (character?.mode === 'references') {
+    const characterInputs = Array.isArray(input.characterInputs) ? input.characterInputs : [];
+    const effectiveIntent: GenerationIntent = {
+      ...baseNormalized,
+      ...(characterInputs.length > 0
+        ? {
+            inputs: [
+              ...(baseNormalized.inputs ?? []),
+              ...characterInputs.map(({ assetId, role }) => ({ assetId, role })),
+            ],
+          }
+        : {}),
+    };
+    const effective = validateIntent(effectiveIntent, input.descriptor);
+    if (!effective.ok) {
+      const error = effective.error;
+      throw new ApiError(
+        errorStatus(error.code),
+        error.code,
+        error.message,
+        error.details,
+      );
+    }
+    normalized = effective.normalized;
+  }
 
   const expectedInputs = normalized.inputs ?? [];
   const providedInputs = Array.isArray(input.inputs) ? input.inputs : [];
@@ -108,11 +149,31 @@ export function compileGeneration(input: CompileGenerationInput): {
   const composed = composePrompt(normalized, {
     displayName: input.descriptor.displayName,
     nativeNegativePrompt: supportsNativeNegative,
+    ...(character !== null
+      ? {
+          character: {
+            name: character.name,
+            description: character.description,
+            mode: character.mode,
+            reason: character.promptReason,
+          },
+        }
+      : {}),
   });
 
   const nativeParams = buildNativeParams(normalized, composed.nativeNegativePrompt);
   const estimate = estimateCost(normalized, input.descriptor, { local: input.local });
+  const characterWarnings: string[] = [];
+  if (
+    character?.mode === 'references' &&
+    character.referenceCount < character.totalReferences
+  ) {
+    characterWarnings.push(
+      `Character "${character.name}" has ${character.totalReferences} reference image(s); ${input.descriptor.displayName} accepts ${character.capacity} with the current inputs — using ${character.referenceCount} of them.`,
+    );
+  }
   const warnings = [
+    ...characterWarnings,
     ...composed.warnings,
     ...(estimate.basis === 'unknown' ? [UNKNOWN_COST_WARNING] : []),
   ];
@@ -149,10 +210,20 @@ export function compileGeneration(input: CompileGenerationInput): {
     inputs: reportInputs,
     estimate,
     warnings,
+    ...(character !== null
+      ? {
+          character: {
+            id: character.id,
+            name: character.name,
+            mode: character.mode,
+            referenceCount: character.referenceCount,
+          },
+        }
+      : {}),
     compiledAt: input.nowIso,
   };
 
   const request = input.requestPreview(partial, metas);
   const report: CompileReport = { ...partial, request };
-  return { report, normalized };
+  return { report, normalized: baseNormalized };
 }
