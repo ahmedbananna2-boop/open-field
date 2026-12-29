@@ -7,6 +7,7 @@ import {
   Plug,
   Settings,
   Sparkles,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -57,6 +58,13 @@ export const NAV_ITEMS: NavItem[] = [
     icon: FolderOpen,
     placement: 'primary',
     mobileTab: true,
+  },
+  {
+    to: '/characters',
+    label: 'Characters',
+    icon: Users,
+    placement: 'primary',
+    more: true,
   },
   {
     to: '/activity',

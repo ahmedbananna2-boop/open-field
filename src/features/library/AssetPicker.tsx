@@ -20,6 +20,7 @@ export interface AssetPickerProps {
   kind: GenerationKind;
   roleOptions: InputRole[];
   onPick: (input: { assetId: string; role: InputRole }) => void;
+  onPicked?: (asset: AssetView) => void;
   toast: (message: string, tone?: ToastTone) => void;
 }
 
@@ -27,6 +28,7 @@ export function AssetPicker({
   kind,
   roleOptions,
   onPick,
+  onPicked,
   toast,
 }: AssetPickerProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -69,6 +71,11 @@ export function AssetPicker({
   }
 
   const assets = resource.data?.assets ?? [];
+
+  function pick(asset: AssetView, role: InputRole): void {
+    onPicked?.(asset);
+    onPick({ assetId: asset.id, role });
+  }
 
   return (
     <div className="asset-picker">
@@ -130,15 +137,15 @@ export function AssetPicker({
                   <button
                     type="button"
                     className="btn btn--secondary btn--sm"
-                    onClick={() => onPick({ assetId: asset.id, role: 'reference' })}
+                    onClick={() => pick(asset, 'reference')}
                   >
                     Add as reference
                   </button>
                 ) : (
                   <RolePickControls
                     roleOptions={roleOptions}
-                    assetId={asset.id}
-                    onPick={onPick}
+                    asset={asset}
+                    onPick={pick}
                   />
                 )}
               </div>
@@ -152,12 +159,12 @@ export function AssetPicker({
 
 function RolePickControls({
   roleOptions,
-  assetId,
+  asset,
   onPick,
 }: {
   roleOptions: InputRole[];
-  assetId: string;
-  onPick: (input: { assetId: string; role: InputRole }) => void;
+  asset: AssetView;
+  onPick: (asset: AssetView, role: InputRole) => void;
 }) {
   const [role, setRole] = useState<InputRole>(roleOptions[0] ?? 'reference');
   return (
@@ -177,7 +184,7 @@ function RolePickControls({
       <button
         type="button"
         className="btn btn--secondary btn--sm"
-        onClick={() => onPick({ assetId, role })}
+        onClick={() => onPick(asset, role)}
       >
         Add
       </button>

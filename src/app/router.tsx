@@ -7,6 +7,7 @@ const HomePage = lazy(() => import('./HomePage.tsx'));
 const ImagePage = lazy(() => import('../features/create/ImagePage.tsx'));
 const VideoPage = lazy(() => import('../features/create/VideoPage.tsx'));
 const LibraryPage = lazy(() => import('../features/library/LibraryPage.tsx'));
+const CharactersPage = lazy(() => import('../features/characters/CharactersPage.tsx'));
 const AssetDetailPage = lazy(() => import('../features/library/AssetDetailPage.tsx'));
 const ActivityPage = lazy(() => import('../features/activity/ActivityPage.tsx'));
 const ConnectionsPage = lazy(() => import('../features/connections/ConnectionsPage.tsx'));
@@ -60,6 +61,14 @@ export const router = createBrowserRouter([
         element: (
           <SuspendedPage>
             <AssetDetailPage />
+          </SuspendedPage>
+        ),
+      },
+      {
+        path: '/characters',
+        element: (
+          <SuspendedPage>
+            <CharactersPage />
           </SuspendedPage>
         ),
       },
