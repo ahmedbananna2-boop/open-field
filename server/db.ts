@@ -129,7 +129,19 @@ CREATE INDEX idx_assets_created_at ON assets(created_at);
 CREATE INDEX idx_generations_created_at ON generations(created_at);
 `;
 
-const MIGRATIONS: readonly string[] = [MIGRATION_V1];
+const MIGRATION_V2 = `
+CREATE TABLE characters (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  reference_asset_ids_json TEXT NOT NULL DEFAULT '[]',
+  default_look_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`;
+
+const MIGRATIONS: readonly string[] = [MIGRATION_V1, MIGRATION_V2];
 
 function migrate(raw: DatabaseSync): void {
   const row = raw.prepare('PRAGMA user_version').get() as { user_version?: number | bigint } | undefined;

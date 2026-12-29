@@ -17,7 +17,8 @@ export type PromptGuided =
   | 'lens'
   | 'palette'
   | 'filmStock'
-  | 'negativePrompt';
+  | 'negativePrompt'
+  | 'character';
 
 export type CapabilitySource = 'discovered' | 'inferred' | 'manual';
 
@@ -111,6 +112,7 @@ export type Target = { mode: 'auto' } | { mode: 'pinned'; connectionId: string; 
 export interface GenerationIntent {
   kind: GenerationKind;
   prompt: string;
+  characterId?: string;
   negativePrompt?: string;
   inputs?: Array<{ assetId: string; role: InputRole }>;
   controls?: {
@@ -147,6 +149,13 @@ export interface RequestPreview {
   body: Record<string, unknown> | string;
 }
 
+export interface CompiledCharacter {
+  id: string;
+  name: string;
+  mode: 'references' | 'prompt';
+  referenceCount: number;
+}
+
 export interface CompileReport {
   kind: GenerationKind;
   target: {
@@ -166,6 +175,7 @@ export interface CompileReport {
   estimate: CostEstimate;
   warnings: string[];
   request: RequestPreview;
+  character?: CompiledCharacter;
   compiledAt: string;
 }
 
@@ -218,6 +228,23 @@ export interface AssetGenerationSummary {
 export interface AssetView extends Asset {
   url: string;
   generation: AssetGenerationSummary | null;
+}
+
+export interface CharacterReference {
+  assetId: string;
+  name: string;
+  url: string;
+}
+
+export interface Character {
+  id: string;
+  name: string;
+  description: string;
+  referenceAssetIds: string[];
+  references: CharacterReference[];
+  defaultLookId: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Folder {

@@ -14,6 +14,7 @@ import { deleteMediaFile, writeMediaFile } from '../lib/files.ts';
 import { readImageSize } from '../lib/image-size.ts';
 import { sniffMime } from '../lib/mime.ts';
 import { newId } from '../lib/ids.ts';
+import { pruneCharacterReferences } from './characters.ts';
 
 export const SUPPORTED_MEDIA_MESSAGE =
   'Only PNG, JPEG, WebP, GIF, MP4, WebM, MOV, MP3, WAV, M4A, OGG, and FLAC files are supported.';
@@ -646,6 +647,9 @@ export async function deleteAsset(db: Db, dataDir: string, id: string): Promise<
   if (!row) {
     throw new ApiError(404, 'not_found', 'Asset not found.');
   }
-  db.run('DELETE FROM assets WHERE id = ?', id);
+  db.transaction(() => {
+    db.run('DELETE FROM assets WHERE id = ?', id);
+    pruneCharacterReferences(db, id);
+  });
   await deleteMediaFile(dataDir, row.path);
 }

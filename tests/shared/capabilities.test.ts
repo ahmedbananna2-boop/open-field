@@ -372,3 +372,44 @@ test('assertIntentShape throws ApiError on malformed intents', () => {
   assert.throws(() => assertIntentShape({ kind: 'image', prompt: 42 }), (err: any) => err.code === 'invalid_request');
   assert.doesNotThrow(() => assertIntentShape({ kind: 'image', prompt: 'x', target: { mode: 'auto' } }));
 });
+
+test('validateIntent normalizes characterId and omits a blank one', () => {
+  const d = imageBase({ generate: true });
+  const trimmed = validateIntent(
+    { kind: 'image', prompt: 'a test', characterId: '  char_1  ', target: { mode: 'auto' } },
+    d,
+  );
+  assert.equal(trimmed.ok, true);
+  if (trimmed.ok) assert.equal(trimmed.normalized.characterId, 'char_1');
+
+  for (const characterId of ['', '   ', undefined]) {
+    const omitted = validateIntent(
+      { kind: 'image', prompt: 'a test', characterId, target: { mode: 'auto' } },
+      d,
+    );
+    assert.equal(omitted.ok, true);
+    if (omitted.ok) assert.equal('characterId' in omitted.normalized, false);
+  }
+
+  for (const characterId of [42, null, {}, ['char_1']]) {
+    const bad = validateIntent(
+      { kind: 'image', prompt: 'a test', characterId, target: { mode: 'auto' } },
+      d,
+    );
+    assert.equal(bad.ok, false);
+    if (!bad.ok) assert.equal(bad.error.code, 'invalid_request');
+  }
+});
+
+test('assertIntentShape rejects a non-string characterId', () => {
+  assert.doesNotThrow(() =>
+    assertIntentShape({ kind: 'image', prompt: 'a test', characterId: 'char_1' }),
+  );
+  assert.doesNotThrow(() => assertIntentShape({ kind: 'image', prompt: 'a test' }));
+  for (const characterId of [42, null, {}]) {
+    assert.throws(
+      () => assertIntentShape({ kind: 'image', prompt: 'a test', characterId }),
+      /characterId must be a string/i,
+    );
+  }
+});

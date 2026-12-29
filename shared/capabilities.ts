@@ -49,6 +49,14 @@ export function validateIntent(intent: unknown, descriptor: ModelDescriptor): Va
   const kind = i.kind;
   const prompt = i.prompt.trim();
 
+  if (i.characterId !== undefined && typeof i.characterId !== 'string') {
+    return fail('invalid_request', 'Intent characterId must be a string.');
+  }
+  const characterId =
+    typeof i.characterId === 'string' && i.characterId.trim().length > 0
+      ? i.characterId.trim()
+      : undefined;
+
   if (i.negativePrompt !== undefined && typeof i.negativePrompt !== 'string') {
     return fail('invalid_request', 'Negative prompt must be a string.');
   }
@@ -358,6 +366,7 @@ export function validateIntent(intent: unknown, descriptor: ModelDescriptor): Va
   const normalized: GenerationIntent = {
     kind,
     prompt,
+    ...(characterId !== undefined ? { characterId } : {}),
     ...(negativePrompt !== undefined ? { negativePrompt } : {}),
     ...(inputs.length > 0 ? { inputs } : {}),
     ...(normalizedControls !== undefined ? { controls: normalizedControls } : {}),
@@ -380,6 +389,9 @@ export function assertIntentShape(intent: unknown): asserts intent is Generation
   }
   if (intent.inputs !== undefined && !Array.isArray(intent.inputs)) {
     throw new ApiError(400, 'invalid_request', 'Intent inputs must be an array.');
+  }
+  if (intent.characterId !== undefined && typeof intent.characterId !== 'string') {
+    throw new ApiError(400, 'invalid_request', 'Intent characterId must be a string.');
   }
   if (intent.controls !== undefined && !isRecord(intent.controls)) {
     throw new ApiError(400, 'invalid_request', 'Intent controls must be an object.');

@@ -50,12 +50,12 @@ function indexesOn(db: Db, table: string): string[][] {
   );
 }
 
-test('migrates a fresh file database to user_version 1 with the exact v1 tables', () => {
+test('migrates a fresh file database to user_version 2 with the exact tables', () => {
   const dir = makeTempDir();
   const dbPath = path.join(dir, 'data', 'open-field.db');
   const db = open(dbPath);
 
-  assert.equal(db.get<{ user_version: number }>('PRAGMA user_version')?.user_version, 1);
+  assert.equal(db.get<{ user_version: number }>('PRAGMA user_version')?.user_version, 2);
   const tables = db
     .all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -63,6 +63,7 @@ test('migrates a fresh file database to user_version 1 with the exact v1 tables'
     .map((row) => row.name);
   assert.deepEqual(tables, [
     'assets',
+    'characters',
     'connections',
     'folders',
     'generations',
@@ -148,6 +149,15 @@ test('migrates a fresh file database to user_version 1 with the exact v1 tables'
     'created_at',
   ]);
   assert.deepEqual(columns(db, 'folders'), ['id', 'name', 'parent_id', 'created_at']);
+  assert.deepEqual(columns(db, 'characters'), [
+    'id',
+    'name',
+    'description',
+    'reference_asset_ids_json',
+    'default_look_id',
+    'created_at',
+    'updated_at',
+  ]);
 
   assert.ok(indexesOn(db, 'jobs').some((cols) => cols.join(',') === 'state,created_at'));
   assert.ok(indexesOn(db, 'assets').some((cols) => cols.join(',') === 'created_at'));
@@ -196,7 +206,7 @@ test('reopening a database keeps data and does not re-run migrations', () => {
     value_json: '{"preferLocal":true}',
     updated_at: '2026-01-01T00:00:00.000Z',
   });
-  assert.equal(second.get<{ user_version: number }>('PRAGMA user_version')?.user_version, 1);
+  assert.equal(second.get<{ user_version: number }>('PRAGMA user_version')?.user_version, 2);
 });
 
 test('enforces foreign keys and cascades models and jobs', () => {
@@ -377,7 +387,7 @@ test('run reports changes and lastInsertRowid, and supports typed get/all', () =
 
 test('supports :memory: databases for tests', () => {
   const db = open(':memory:');
-  assert.equal(db.get<{ user_version: number }>('PRAGMA user_version')?.user_version, 1);
+  assert.equal(db.get<{ user_version: number }>('PRAGMA user_version')?.user_version, 2);
   assert.equal(db.get<{ foreign_keys: number }>('PRAGMA foreign_keys')?.foreign_keys, 1);
   assert.equal(
     db.get<{ n: number }>(

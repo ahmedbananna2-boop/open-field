@@ -16,6 +16,7 @@ import { createAdapterRegistry, type AdapterRegistry } from './adapters/registry
 import { createJobManager } from './jobs/queue.ts';
 import type { JobOptions } from './jobs/queue.ts';
 import { registerAssetsRoutes } from './routes/assets.ts';
+import { registerCharactersRoutes } from './routes/characters.ts';
 import { registerCompileRoutes } from './routes/compile.ts';
 import { registerConnectionsRoutes } from './routes/connections.ts';
 import { registerEnhanceRoutes } from './routes/enhance.ts';
@@ -77,6 +78,7 @@ export function createApp(deps: AppDeps): OpenFieldApp {
   registerMetaRoutes(router, config);
   registerAssetsRoutes(router, db, events, config);
   registerFoldersRoutes(router, db, events);
+  registerCharactersRoutes(router, db);
   registerCompileRoutes(router, db, registry, config.dataDir);
   registerEnhanceRoutes(router, db, registry);
   registerGenerationsRoutes(router, db, registry, manager, config.dataDir, deps.now);
