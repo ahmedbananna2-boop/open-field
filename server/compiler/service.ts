@@ -8,8 +8,10 @@ import type { Db } from '../db.ts';
 import { resolveMediaPath } from '../lib/files.ts';
 import { toPublicConnection } from '../stores/connections.ts';
 import { getAssetRow, type AssetRow } from '../stores/assets.ts';
+import { getCharacter } from '../stores/characters.ts';
 import { getSettings } from '../stores/settings.ts';
 import { resolveTarget } from '../capabilities/resolve.ts';
+import { applyCharacter } from './characters.ts';
 import { compileGeneration, type CompileInputEntry } from './compile.ts';
 
 export interface PreparedGeneration {
@@ -95,6 +97,59 @@ export function prepareGeneration(
     });
   }
 
+  let characterInputs: CompileInputEntry[] = [];
+  let characterContext: ReturnType<typeof applyCharacter>['context'] | null = null;
+  if (normalized.characterId !== undefined) {
+    const character = getCharacter(db, normalized.characterId);
+    if (!character) {
+      throw new ApiError(404, 'not_found', 'Character not found.');
+    }
+    const availableInputs: CompileInputEntry[] = [];
+    for (const refAssetId of character.referenceAssetIds) {
+      const row = getAssetRow(db, refAssetId);
+      if (!row || row.kind !== 'image') {
+        continue;
+      }
+      let filePath: string;
+      try {
+        filePath = resolveMediaPath(dataDir, row.path);
+      } catch {
+        continue;
+      }
+      let exists = false;
+      try {
+        exists = statSync(filePath).isFile();
+      } catch {
+        exists = false;
+      }
+      if (!exists) {
+        continue;
+      }
+      availableInputs.push({
+        assetId: row.id,
+        role: 'reference',
+        kind: row.kind,
+        mime: row.mime,
+        ext: row.ext,
+      });
+    }
+    const application = applyCharacter({
+      character,
+      descriptor: resolved.descriptor,
+      intent: normalized,
+      explicitInputs: compileInputs,
+      availableInputs,
+    });
+    characterContext = application.context;
+    characterInputs = application.extraInputs;
+    for (const extra of characterInputs) {
+      const row = getAssetRow(db, extra.assetId);
+      if (row) {
+        inputRows.push(row);
+      }
+    }
+  }
+
   const connection = resolved.connection;
   const adapter = registry.get(connection.adapter);
   const publicConnection = toPublicConnection(connection);
@@ -111,10 +166,12 @@ export function prepareGeneration(
   };
 
   const { report, normalized: compiledNormalized } = compileGeneration({
-    intent,
+    intent: normalized,
     descriptor: resolved.descriptor,
     target,
-    inputs: compileInputs,
+    inputs: [...compileInputs, ...characterInputs],
+    character: characterContext,
+    characterInputs,
     requestPreview: (partial, metas): CompileReport['request'] =>
       adapter.previewRequest(publicConnection, partial, metas as InputMeta[]),
     local,

@@ -476,7 +476,7 @@ async function loadInputs(
     throw new ApiError(404, 'not_found', 'Generation not found.');
   }
   const inputs: LoadedInput[] = [];
-  for (const spec of record.generation.intent.inputs ?? []) {
+  for (const spec of record.generation.compiled.inputs ?? []) {
     const row = getAssetRow(ctx.db, spec.assetId);
     if (!row) {
       throw new ApiError(400, 'invalid_request', 'An input asset was not found.');
