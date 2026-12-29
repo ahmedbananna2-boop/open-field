@@ -8,6 +8,16 @@ export interface ChangelogRelease {
 /** Shipped releases shown in Settings → About → What's New. */
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
+    version: '0.2.0',
+    date: '2026-12-29',
+    title: 'Open Field 0.2.0 — Characters',
+    items: [
+      'Characters: save a subject once with traits, up to 10 Library reference images, and an optional default Look, then pick it in the Image and Video composers.',
+      'Characters are applied automatically as reference images when the selected model accepts them (capped to its reference slots, with preview labels and warnings); otherwise the description is applied through prompt guidance.',
+      'Fixed Prompt Enhance rejecting credit-limited providers: the chat request is now capped at 2048 completion tokens.',
+    ],
+  },
+  {
     version: '0.1.1',
     date: '2026-12-27',
     title: 'Open Field 0.1.1',

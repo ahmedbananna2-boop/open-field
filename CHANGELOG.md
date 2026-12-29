@@ -2,7 +2,16 @@
 
 All notable changes to Open Field are documented in this file.
 
-## Unreleased
+## 0.2.0 — 2026-12-29
+
+### Added
+
+- **Characters** — save a subject once with a name, description, up to 10
+  Library reference images, and an optional default Look, then pick it in the
+  Image and Video composers. Models that accept reference images receive the
+  character's references (capped to the available slots); other models apply the
+  description through labeled prompt guidance. The request preview shows the
+  character mode and any fallback or capping warnings.
 
 ### Fixed
 

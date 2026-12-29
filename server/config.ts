@@ -5,7 +5,7 @@ import path from 'node:path';
 import { ensureDataDirs, PRIVATE_FILE_MODE } from './lib/files.ts';
 import { isLoopbackHost } from './lib/url.ts';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 export const DEFAULT_HOST = '127.0.0.1';
 export const DEFAULT_PORT = 4780;
 export const DEFAULT_MAX_BYTES = 200 * 1024 * 1024;

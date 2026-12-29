@@ -14,12 +14,13 @@ Higgsfield's studio is genuinely good at directed image and video generation, bu
 
 Open Field is **not affiliated with, endorsed by, or sponsored by** Higgsfield AI. It contains none of Higgsfield's logos, artwork, or copy.
 
-## What's in 0.1.1
+## What's in 0.2.0
 
-This is the Phase 1 release. Everything listed here works today; later-phase features are not included.
+This is the Phase 2 opening release. Everything listed here works today; later-phase features are not included.
 
 - **Image** — text-to-image generation and reference-based edits, 24 built-in Looks, count/aspect controls where supported, and Prompt Enhance (deterministic in Demo, or routed through your chosen chat model with an editable result).
-- **Video** — short video generation through **OpenRouter or Demo** (see [Supported backends](#supported-backends)), with camera moves (16 built-in), first/last-frame inputs, and reference images. Local video generation is not in 0.1.1.
+- **Characters** — save a subject's name, description, up to 10 Library reference images, and an optional default Look, then pick it in the Image or Video composer. Models that accept reference images receive the character's references (up to their reference slots); other models receive the description as labeled prompt guidance. The preview shows the character mode, injected inputs, and any fallback or capping warnings.
+- **Video** — short video generation through **OpenRouter or Demo** (see [Supported backends](#supported-backends)), with camera moves (16 built-in), first/last-frame inputs, and reference images. Local video generation is not in 0.2.0.
 - **Capability-aware compiler** — validates intent against the chosen model, composes the final prompt and native parameters, and shows a redacted request preview with **native** vs. **prompt-guided** labels.
 - **Connections** — templates for local servers, OpenRouter, OpenAI-compatible gateways, and Demo; test, sync, and per-model capability overrides that survive re-sync.
 - **Persistent jobs** — durable queue with concurrency limits, cancel, retry, and resume-polling after a server restart.
@@ -46,7 +47,7 @@ All screenshots are real captures of the running app in Demo mode, at 1440×900 
 
 ## Supported backends
 
-| Backend | Base URL | Used for in 0.1.1 | Notes |
+| Backend | Base URL | Used for in 0.2.0 | Notes |
 | --- | --- | --- | --- |
 | **Demo** | none (bundled) | Image, video, chat (Prompt Enhance) | Bundled CC0/generated sample media, no network, $0; outputs are illustrative. |
 | **LM Studio** | `http://localhost:1234/v1` | Chat + the image endpoints it exposes | Local; capabilities are inferred and editable per model. |
@@ -56,9 +57,9 @@ All screenshots are real captures of the running app in Demo mode, at 1440×900 
 | **OpenRouter** | `https://openrouter.ai/api/v1` | Chat, image generate/edit, and video generate with discovery and pricing | API key required. |
 | **OpenAI or any OpenAI-compatible gateway** | your endpoint (`.../v1`) | Chat + images | API key optional (required only if your gateway enforces one). |
 
-- **Video requires OpenRouter or Demo in 0.1.1.** Local video generation is not included yet.
+- **Video requires OpenRouter or Demo in 0.2.0.** Local video generation is not included yet.
 - Capabilities for generic local servers are **inferred** from model IDs and endpoints until you override them on the connection's model rows.
-- Audio, Canvas, Characters, Lip Sync, and Recipes are not part of 0.1.1; they are planned for Phase 2 (see [Roadmap](#roadmap)).
+- Audio, Canvas, Lip Sync, and Recipes are not part of 0.2.0; they are planned for Phase 2 (see [Roadmap](#roadmap)).
 
 ## Quick start
 
@@ -142,7 +143,7 @@ Data layout:
 
 ```text
 <data-dir>/
-├── open-field.db        # SQLite: connections, models, generations, assets, folders, settings (0600)
+├── open-field.db        # SQLite: connections, models, generations, assets, folders, characters, settings (0600)
 ├── open-field.db-wal    # SQLite sidecars when present (0600)
 ├── open-field.db-shm
 ├── media/               # uploaded and generated media (0700, files 0600)
@@ -178,7 +179,7 @@ Data layout:
 - Without `ffmpeg` (optional), image dimensions for video/audio files are not probed.
 - Actual cost is shown only when the provider reports usage; otherwise costs are estimated or marked unpriced.
 - Demo media is illustrative sample media and does not reflect prompt details.
-- Local video generation and speech/audio workspaces are not part of 0.1.1; they arrive in later phases.
+- Local video generation and speech/audio workspaces are not part of 0.2.0; they arrive in later phases.
 
 ## Development and tests
 
@@ -199,7 +200,12 @@ pnpm start      # serve the built app and API on 127.0.0.1:4780
 ## Roadmap
 
 - [x] **Phase 1 — Foundation & Core Generation** (shipped in 0.1.0): Image and Video workspaces, Connections, capability-aware compiler and preview, persistent jobs, Library, Activity/costs, Settings/auto-routing, Demo mode, PWA shell.
-- [ ] **Phase 2 — Characters, Canvas, Audio, Lip Sync, Recipes**: characters and reference packs; canvas mask/outpaint/inpaint editing; TTS, music/SFX when declared; lip sync; built-in and user Recipes; video edit/extend/transform/upscale recipes.
+- [ ] **Phase 2 — Canvas, Audio, Lip Sync, Recipes**:
+  - [x] **Characters** (shipped in 0.2.0): save a subject's traits, reference images, and default Look; pick it in Image and Video.
+  - [ ] **Canvas**: mask/outpaint/inpaint editing and reference packs.
+  - [ ] **Audio**: TTS, music/SFX when declared.
+  - [ ] **Lip Sync**: sync audio to a character or video.
+  - [ ] **Recipes**: built-in and user Recipes; video edit/extend/transform/upscale recipes.
 - [ ] **Phase 3 — Studios & Projects**: projects/scenes/shots, storyboard and planner, Cinema/Shorts/Campaigns/Explainer/Personas studios, optional ffmpeg export and posters.
 - [ ] **Phase 4 — Field Agent, Explore, Assistant, Depth**: agent runs with approval gates, bundled example projects, app assistant, recipe/project sharing, plus stretch items such as a CLI/MCP surface and an experimental `sdcpp-native` adapter.
 

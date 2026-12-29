@@ -48,7 +48,7 @@ test('GET /api/health returns service health', async () => {
   const res = await fetch(`${baseUrl}/api/health`);
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type') ?? '', /^application\/json/);
-  assert.deepEqual(await res.json(), { ok: true, version: '0.1.1', demo: false });
+  assert.deepEqual(await res.json(), { ok: true, version: '0.2.0', demo: false });
 });
 
 test('unknown API route returns a JSON not_found error', async () => {
