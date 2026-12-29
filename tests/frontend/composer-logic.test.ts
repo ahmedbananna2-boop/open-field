@@ -17,6 +17,7 @@ import {
   reconcileComposer,
   removeComposerInput,
   resolveComposerTarget,
+  selectComposerCharacter,
   type ComposerState,
 } from '../../src/features/create/composer-logic.ts';
 import type { RouteCandidate } from '../../shared/routing.ts';
@@ -193,6 +194,7 @@ const baseState = (): ComposerState => ({
   prompt: 'A lighthouse at dusk',
   negativePrompt: '',
   inputs: [],
+  characterId: null,
   lookId: null,
   cameraMoveIds: [],
   output: {},
@@ -211,6 +213,7 @@ test('newComposer uses workspace target when set and starts blank with kind defa
   assert.equal(image.prompt, '');
   assert.equal(image.negativePrompt, '');
   assert.deepEqual(image.inputs, []);
+  assert.equal(image.characterId, null);
   assert.equal(image.lookId, null);
   assert.deepEqual(image.cameraMoveIds, []);
   assert.deepEqual(image.output, { n: 1 });
@@ -755,6 +758,7 @@ test('buildIntent keeps the prompt verbatim, omits blanks, copies inputs, and pa
     prompt: '  A café at 3am — 写真  ',
     negativePrompt: '   ',
     inputs: [{ assetId: 'a1', role: 'reference' }],
+    characterId: null,
     lookId: null,
     cameraMoveIds: ['orbit-left'],
     output: { n: 2, aspectRatio: '4:5', resolution: '2K', seed: 0 },
@@ -792,6 +796,7 @@ test('buildIntent keeps the prompt verbatim, omits blanks, copies inputs, and pa
     prompt: 'Slow push through a canyon',
     negativePrompt: '',
     inputs: [],
+    characterId: null,
     lookId: 'film-noir',
     cameraMoveIds: ['slow-push-in', 'orbit-left'],
     output: { generateAudio: false },
@@ -942,6 +947,7 @@ test('composerEstimate computes estimates and cost labels for cloud, local, demo
     prompt: 'Waves crashing at golden hour',
     negativePrompt: '',
     inputs: [],
+    characterId: null,
     lookId: null,
     cameraMoveIds: [],
     output: { durationSec: 6, resolution: '1080p', generateAudio: true },
@@ -1051,4 +1057,53 @@ test('look and camera-move helpers filter by kind and known ids', () => {
   const moves = cameraMovesById(['slow-push-in', 'missing', 'orbit-left', 'slow-push-in']);
   assert.deepEqual(moves.map((move) => move.id), ['slow-push-in', 'orbit-left']);
   assert.equal(moves[0]!.name, 'Slow Push In');
+});
+
+test('selectComposerCharacter sets id, applies a valid default look, and clearing keeps the look', () => {
+  const base = { ...newComposer('image', settings()), lookId: 'film-noir' };
+  const selected = selectComposerCharacter(base, { id: 'char_1', defaultLookId: 'anime-cel' }, 'image');
+  assert.equal(selected.characterId, 'char_1');
+  assert.equal(selected.lookId, 'anime-cel');
+  const noDefault = selectComposerCharacter(base, { id: 'char_2', defaultLookId: null }, 'image');
+  assert.equal(noDefault.characterId, 'char_2');
+  assert.equal(noDefault.lookId, 'film-noir');
+  const cleared = selectComposerCharacter(selected, null, 'image');
+  assert.equal(cleared.lookId, 'anime-cel');
+  assert.equal(cleared.characterId, null);
+});
+
+test('buildIntent includes characterId only when selected and equality notices changes', () => {
+  const state: ComposerState = {
+    ...newComposer('image', settings()), prompt: 'A fox', characterId: 'char_1',
+  };
+  assert.equal(buildIntent(state, 'image', seedream).characterId, 'char_1');
+  assert.equal('characterId' in buildIntent({ ...state, characterId: null }, 'image', seedream), false);
+  assert.equal(composerStatesEqual(state, { ...state, characterId: null }), false);
+  assert.equal(reconcileComposer(state, 'image', seedream).characterId, 'char_1');
+  // a descriptor that cannot take references still keeps the character pick
+  const textOnly = descriptor('cloud', 'text-only', {
+    displayName: 'Text Only',
+    image: { generate: true, maxN: 1, aspectRatios: ['1:1'] },
+  });
+  assert.equal(reconcileComposer(state, 'image', textOnly).characterId, 'char_1');
+});
+
+test('hydrateComposer keeps a character only when available and restores caller inputs', () => {
+  const intent: GenerationIntent = {
+    kind: 'image', prompt: 'A fox', characterId: 'char_1',
+    inputs: [{ assetId: 'caller', role: 'reference' }],
+    output: { n: 1 }, target: { mode: 'auto' },
+  };
+  const kept = hydrateComposer(intent, 'image', settings(), seedream, ['char_1']);
+  assert.equal(kept?.characterId, 'char_1');
+  assert.deepEqual(kept?.inputs, [{ assetId: 'caller', role: 'reference' }]);
+  const missing = hydrateComposer(intent, 'image', settings(), seedream, []);
+  assert.equal(missing?.characterId, null);
+  assert.deepEqual(missing?.inputs, [{ assetId: 'caller', role: 'reference' }]);
+  assert.equal(hydrateComposer(intent, 'image', settings(), seedream)?.characterId, 'char_1');
+  assert.equal(hydrateComposer(intent, 'image', settings(), seedream, null)?.characterId, 'char_1');
+  assert.equal(
+    hydrateComposer({ ...intent, characterId: undefined }, 'image', settings(), seedream, [])?.characterId,
+    null,
+  );
 });

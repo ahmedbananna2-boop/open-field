@@ -1,4 +1,5 @@
 import { validateIntent } from '../../../shared/capabilities.ts';
+import { characterDefaultLook } from '../../../shared/characters.ts';
 import type { ErrorCode } from '../../../shared/errors.ts';
 import {
   BUILT_IN_LOOKS,
@@ -11,6 +12,7 @@ import { estimateCost } from '../../../shared/pricing.ts';
 import { rankRouteCandidates, type RouteCandidate } from '../../../shared/routing.ts';
 import type {
   AppSettings,
+  Character,
   Connection,
   CostEstimate,
   GenerationIntent,
@@ -31,6 +33,7 @@ export interface ComposerState {
   prompt: string;
   negativePrompt: string;
   inputs: ComposerInput[];
+  characterId: string | null;
   lookId: string | null;
   cameraMoveIds: string[];
   output: GenerationIntent['output'];
@@ -95,6 +98,7 @@ export function newComposer(kind: GenerationKind, settings: AppSettings): Compos
     prompt: '',
     negativePrompt: '',
     inputs: [],
+    characterId: null,
     lookId: null,
     cameraMoveIds: [],
     output: kind === 'image' ? { n: 1 } : {},
@@ -412,6 +416,7 @@ export function reconcileComposer(
       prompt: state.prompt,
       negativePrompt: state.negativePrompt,
       inputs,
+      characterId: state.characterId,
       lookId,
       cameraMoveIds: [],
       output,
@@ -474,6 +479,7 @@ export function reconcileComposer(
     prompt: state.prompt,
     negativePrompt: state.negativePrompt,
     inputs,
+    characterId: state.characterId,
     lookId,
     cameraMoveIds: cameraMovesById(state.cameraMoveIds).map((move) => move.id),
     output,
@@ -508,6 +514,9 @@ export function buildIntent(
   if (inputs.length > 0) {
     intent.inputs = inputs;
   }
+  if (reconciled.characterId !== null) {
+    intent.characterId = reconciled.characterId;
+  }
   if (Object.keys(controls).length > 0) {
     intent.controls = controls;
   }
@@ -534,6 +543,7 @@ export function composerEstimate(
 
 export function composerStatesEqual(a: ComposerState, b: ComposerState): boolean {
   if (a.prompt !== b.prompt || a.negativePrompt !== b.negativePrompt) return false;
+  if (a.characterId !== b.characterId) return false;
   if (a.lookId !== b.lookId) return false;
   if (!targetsEqual(a.target, b.target)) return false;
   if (a.inputs.length !== b.inputs.length) return false;
@@ -560,6 +570,7 @@ export function hydrateComposer(
   kind: GenerationKind,
   _settings: AppSettings,
   descriptor: ModelDescriptor,
+  availableCharacterIds?: readonly string[] | null,
 ): ComposerState | null {
   if (!intent || intent.kind !== kind) {
     return null;
@@ -573,6 +584,13 @@ export function hydrateComposer(
       ? { mode: 'pinned', connectionId: rawTarget.connectionId, modelId: rawTarget.modelId }
       : { mode: 'auto' };
   const controls = intent.controls ?? {};
+  let characterId =
+    typeof intent.characterId === 'string' && intent.characterId.length > 0
+      ? intent.characterId
+      : null;
+  if (characterId !== null && Array.isArray(availableCharacterIds) && !availableCharacterIds.includes(characterId)) {
+    characterId = null;
+  }
   const state: ComposerState = {
     target,
     prompt: typeof intent.prompt === 'string' ? intent.prompt : '',
@@ -580,11 +598,28 @@ export function hydrateComposer(
     inputs: Array.isArray(intent.inputs)
       ? intent.inputs.map((input) => ({ assetId: input.assetId, role: input.role }))
       : [],
+    characterId,
     lookId: typeof controls.lookId === 'string' && controls.lookId.length > 0 ? controls.lookId : null,
     cameraMoveIds: Array.isArray(controls.cameraMoveIds) ? [...controls.cameraMoveIds] : [],
     output: intent.output && typeof intent.output === 'object' ? { ...intent.output } : {},
   };
   return reconcileComposer(state, kind, descriptor);
+}
+
+export function selectComposerCharacter(
+  state: ComposerState,
+  character: Pick<Character, 'id' | 'defaultLookId'> | null,
+  kind: GenerationKind,
+): ComposerState {
+  if (character === null) {
+    return { ...state, characterId: null };
+  }
+  const defaultLook = characterDefaultLook(character, kind);
+  return {
+    ...state,
+    characterId: character.id,
+    lookId: defaultLook ?? state.lookId,
+  };
 }
 
 export function defaultLookForKind(kind: GenerationKind): LookPreset[] {
